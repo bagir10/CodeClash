@@ -453,17 +453,14 @@ export default function Lobby() {
             <div className="space-y-6">
               {/* Chess.com-style Play Header */}
               <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-[#262421] border border-[#3d3a36] text-[#81b64c] text-xs font-bold mb-2.5">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Real-Time Python Kod Dueli</span>
-                  </div>
+                <div className="flex items-center gap-3 flex-wrap">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     Xoş gəldin, <span className="text-[#81b64c]">{user.username}</span>
                   </h1>
-                  <p className="text-xs sm:text-sm text-[#bababa] mt-1 max-w-xl">
-                    Blitz (3 sual) və ya Klassik (5 sual) formatını seçərək 1v1 duel otağı yarat və ya 6 simvollu kodla dərhal oyuna qoşul.
-                  </p>
+                  <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-[#262421] border border-[#3d3a36] text-[#81b64c] text-xs font-bold">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Real-Time Python Kod Dueli</span>
+                  </div>
                 </div>
 
                 {/* Live Online & Elo Status Badges */}
@@ -501,18 +498,13 @@ export default function Lobby() {
                   <div>
                     {/* Card Header & Live Waiting Badge */}
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] shrink-0">
                           <Globe className="w-6 h-6" />
                         </div>
-                        <div>
-                          <h2 className="text-lg font-extrabold text-white">
-                            🌐 Online 1v1 (Rəqib Tap)
-                          </h2>
-                          <span className="text-xs text-[#bababa]">
-                            Avtomatik Elo uyğunlaşması • Anti-Təkrar
-                          </span>
-                        </div>
+                        <h2 className="text-lg font-extrabold text-white">
+                          🌐 Online 1v1 (Rəqib Tap)
+                        </h2>
                       </div>
 
                       <div className="flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-[#262421] border border-[#3d3a36] text-[11px] font-mono">
@@ -606,11 +598,8 @@ export default function Lobby() {
                                   <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
                                 )}
                               </div>
-                              <div className="flex items-center justify-between text-[11px] font-mono">
-                                <span className="text-[#95c662] font-bold">Sürətli Duel</span>
-                                <span className="text-[#bababa]">
-                                  {onlineStats.waitingBlitz} növbədə
-                                </span>
+                              <div className="text-[11px] font-mono text-[#bababa]">
+                                {onlineStats.waitingBlitz} növbədə
                               </div>
                             </button>
 
@@ -631,11 +620,8 @@ export default function Lobby() {
                                   <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
                                 )}
                               </div>
-                              <div className="flex items-center justify-between text-[11px] font-mono">
-                                <span className="text-[#95c662] font-bold">Tam Strategiya</span>
-                                <span className="text-[#bababa]">
-                                  {onlineStats.waitingClassic} növbədə
-                                </span>
+                              <div className="text-[11px] font-mono text-[#bababa]">
+                                {onlineStats.waitingClassic} növbədə
                               </div>
                             </button>
                           </div>
@@ -683,18 +669,13 @@ export default function Lobby() {
                 <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
                   {/* 🤝 Dostla Duel (Özəl Otaq) */}
                   <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 shadow-lg space-y-4">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c]">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] shrink-0">
                         <Users className="w-5 h-5" />
                       </div>
-                      <div>
-                        <h3 className="text-base font-extrabold text-white">
-                          🤝 Dostla Duel (Özəl Otaq)
-                        </h3>
-                        <span className="text-xs text-[#bababa]">
-                          Otaq yarat və ya 6 simvollu kodla qoşul
-                        </span>
-                      </div>
+                      <h3 className="text-base font-extrabold text-white">
+                        🤝 Dostla Duel (Özəl Otaq)
+                      </h3>
                     </div>
 
                     {/* Private Room Format Pills + Create Button */}
@@ -777,16 +758,11 @@ export default function Lobby() {
                       onClick={() => handleSelectTab('tournament')}
                       className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
                     >
-                      <div className="flex items-center space-x-3 text-left">
-                        <Trophy className="w-5 h-5 text-amber-400" />
-                        <div>
-                          <span className="text-xs font-extrabold text-white block">
-                            30 Nəfərlik Turnir Təşkil Et
-                          </span>
-                          <span className="text-[11px] text-[#bababa]">
-                            Öz suallarınla və ya 30-luq bankla yarış
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-3 text-left">
+                        <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
+                        <span className="text-xs font-extrabold text-white">
+                          30 Nəfərlik Turnir Təşkil Et
+                        </span>
                       </div>
                       <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
                     </button>
@@ -796,16 +772,11 @@ export default function Lobby() {
                       onClick={() => handleSelectTab('lessons')}
                       className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
                     >
-                      <div className="flex items-center space-x-3 text-left">
-                        <PlayCircle className="w-5 h-5 text-[#81b64c]" />
-                        <div>
-                          <span className="text-xs font-extrabold text-white block">
-                            Video Dərslər & Taktikalar
-                          </span>
-                          <span className="text-[11px] text-[#bababa]">
-                            Python, Massivlər və Alqoritm izahları
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-3 text-left">
+                        <PlayCircle className="w-5 h-5 text-[#81b64c] shrink-0" />
+                        <span className="text-xs font-extrabold text-white">
+                          Video Dərslər & Taktikalar
+                        </span>
                       </div>
                       <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
                     </button>
@@ -815,16 +786,11 @@ export default function Lobby() {
                       onClick={() => handleSelectTab('leaderboard')}
                       className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
                     >
-                      <div className="flex items-center space-x-3 text-left">
-                        <BarChart3 className="w-5 h-5 text-[#95c662]" />
-                        <div>
-                          <span className="text-xs font-extrabold text-white block">
-                            Canlı Elo Liderlik Cədvəli
-                          </span>
-                          <span className="text-[11px] text-[#bababa]">
-                            Reytinq sıralamasını izlə
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-3 text-left">
+                        <BarChart3 className="w-5 h-5 text-[#95c662] shrink-0" />
+                        <span className="text-xs font-extrabold text-white">
+                          Canlı Elo Liderlik Cədvəli
+                        </span>
                       </div>
                       <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
                     </button>
@@ -841,22 +807,17 @@ export default function Lobby() {
             <div className="space-y-6">
               {/* Tournament Top Banner & Quick Join */}
               <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-start space-x-3.5">
+                <div className="flex items-center gap-3.5">
                   <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-2xl shrink-0">
                     🏆
                   </div>
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <h2 className="text-xl sm:text-2xl font-extrabold text-white">
-                        Turnir Mərkəzi
-                      </h2>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
-                        30+ İştirakçı Dəstəyi
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm text-[#bababa] mt-1">
-                      Öz xüsusi suallarınızı və ya rəsmi 30 suallıq bankı əlavə edərək turnir başladın, yaxud kodla qoşulun.
-                    </p>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-white">
+                      Turnir Mərkəzi
+                    </h2>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
+                      30+ İştirakçı Dəstəyi
+                    </span>
                   </div>
                 </div>
 

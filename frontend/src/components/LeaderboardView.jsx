@@ -113,18 +113,13 @@ export default function LeaderboardView({ user, userElo = 1200, onlineCount = 0 
     <div className="space-y-6 select-none">
       {/* Header Banner */}
       <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start space-x-3.5">
+        <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-2xl shrink-0">
             📊
           </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-              Canlı Elo Liderlik Cədvəli
-            </h2>
-            <p className="text-xs sm:text-sm text-[#bababa] mt-1">
-              1v1 kod duellərində qalib gəlin, Elo reytinqinizi yüksəldin və zirvəyə qalxın.
-            </p>
-          </div>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+            Canlı Elo Liderlik Cədvəli
+          </h2>
         </div>
 
         <div className="flex items-center space-x-3">

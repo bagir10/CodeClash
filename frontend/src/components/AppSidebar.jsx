@@ -1,34 +1,26 @@
 import React from 'react';
-import { LogOut, Trophy, PlayCircle, BarChart3, Swords, Shield } from 'lucide-react';
+import { LogOut, Shield } from 'lucide-react';
 
 const NAV_ITEMS = [
   {
     id: 'duel',
     emoji: '⚔️',
     label: '1v1 Online',
-    description: 'Blitz & Klassik Duel',
-    icon: Swords,
   },
   {
     id: 'tournament',
     emoji: '🏆',
     label: 'Turnir',
-    description: '30 Nəfərlik Yarış',
-    icon: Trophy,
   },
   {
     id: 'lessons',
     emoji: '🎬',
     label: 'Video Dərslər',
-    description: 'Python & Alqoritm',
-    icon: PlayCircle,
   },
   {
     id: 'leaderboard',
     emoji: '📊',
     label: 'Liderlik',
-    description: 'Canlı Elo Reytinqi',
-    icon: BarChart3,
   },
 ];
 
@@ -53,21 +45,16 @@ export default function AppSidebar({
           <button
             type="button"
             onClick={() => onSelectTab('duel')}
-            className="flex items-center space-x-2.5 text-left group"
+            className="flex items-center gap-3 text-left group"
           >
             <div className="w-9 h-9 rounded-lg bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center text-lg shadow-sm group-hover:bg-[#95c662] transition-colors">
               <span role="img" aria-label="CodeClash">
                 ⚔️
               </span>
             </div>
-            <div>
-              <span className="text-lg font-extrabold tracking-tight text-white block leading-none">
-                Code<span className="text-[#81b64c]">Clash</span>
-              </span>
-              <span className="text-[10px] font-semibold text-[#bababa] tracking-wide uppercase mt-1 block">
-                Python Duel Arena
-              </span>
-            </div>
+            <span className="text-lg font-extrabold tracking-tight text-white leading-none">
+              Code<span className="text-[#81b64c]">Clash</span>
+            </span>
           </button>
         </div>
 
@@ -91,7 +78,7 @@ export default function AppSidebar({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center space-x-3 px-3 py-3 rounded-lg text-left transition-all relative group ${
+                className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left transition-all relative group ${
                   isActive
                     ? 'bg-[#312e2b] text-white border border-[#3d3a36] shadow-sm'
                     : 'text-[#bababa] hover:text-white hover:bg-[#262421] border border-transparent'
@@ -101,18 +88,13 @@ export default function AppSidebar({
                   <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-[#81b64c]" />
                 )}
                 <span className="text-lg leading-none shrink-0">{item.emoji}</span>
-                <div className="min-w-0 flex-1">
-                  <span
-                    className={`block text-sm font-bold leading-tight truncate ${
-                      isActive ? 'text-white' : 'text-[#e5e5e5] group-hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                  <span className="block text-[11px] text-[#bababa] truncate mt-0.5">
-                    {item.description}
-                  </span>
-                </div>
+                <span
+                  className={`text-sm font-bold leading-none truncate ${
+                    isActive ? 'text-white' : 'text-[#e5e5e5] group-hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </span>
               </button>
             );
           })}

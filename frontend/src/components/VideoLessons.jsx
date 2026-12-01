@@ -438,22 +438,17 @@ export default function VideoLessons({ user }) {
     <div className="space-y-6 select-none">
       {/* Top Header Banner */}
       <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-start space-x-3.5">
+        <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-2xl shrink-0">
             🎬
           </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-                Video Dərslər
-              </h2>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
-                Öyrən & Məşq Et
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-[#bababa] mt-1">
-              Python əsasları, alqoritmlər və duel taktikalarını izləyin, dərhal praktiki məsələ həllinə keçin.
-            </p>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+              Video Dərslər
+            </h2>
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
+              Öyrən & Məşq Et
+            </span>
           </div>
         </div>
 
