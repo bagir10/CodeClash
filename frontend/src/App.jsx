@@ -4,7 +4,6 @@ import { supabase } from './supabaseClient';
 import Auth from './pages/Auth';
 import Lobby from './pages/Lobby';
 import Arena from './components/Arena';
-import { Flame } from 'lucide-react';
 
 /**
  * Safely removes OAuth access_token and refresh_token hash fragments
@@ -224,15 +223,15 @@ export default function App() {
     };
   }, []);
 
-  // Sleek dark loading splash
+  // Sleek Chess.com dark-green loading splash
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#090d16] flex flex-col items-center justify-center space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-900/50 animate-pulse">
-          <Flame className="w-7 h-7 text-white" />
+      <div className="min-h-screen bg-[#262421] flex flex-col items-center justify-center space-y-4">
+        <div className="w-12 h-12 rounded-xl bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center shadow-lg text-2xl animate-pulse">
+          <span>⚔️</span>
         </div>
-        <p className="text-xs font-mono text-gray-400 tracking-wider animate-pulse">
-          CODE CLASH YÜKLƏNİR...
+        <p className="text-xs font-mono text-[#bababa] tracking-wider animate-pulse">
+          CODECLASH YÜKLƏNİR...
         </p>
       </div>
     );

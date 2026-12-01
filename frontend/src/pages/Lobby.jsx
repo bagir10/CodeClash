@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
+import AppSidebar from '../components/AppSidebar';
+import VideoLessons from '../components/VideoLessons';
+import LeaderboardView from '../components/LeaderboardView';
 import {
   Swords,
   KeyRound,
   Trophy,
-  Flame,
   ArrowRight,
   Plus,
   Trash2,
@@ -13,11 +15,11 @@ import {
   FileText,
   ShieldCheck,
   Sparkles,
-  ChevronDown,
-  ChevronUp,
-  LogOut,
   Code2,
   Zap,
+  Users,
+  PlayCircle,
+  BarChart3,
 } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -29,9 +31,22 @@ const DEFAULT_PYTHON_STARTER = `def solution(nums, target):
 
 export default function Lobby() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    ['duel', 'tournament', 'lessons', 'leaderboard'].includes(initialTab)
+      ? initialTab
+      : 'duel'
+  );
+
+  const handleSelectTab = (tab) => {
+    setActiveTab(tab);
+    setSearchParams(tab === 'duel' ? {} : { tab }, { replace: true });
+  };
 
   // ---------------------------------------------------------------------------
-  // 1. USER SESSION (Synchronized from Supabase in App.jsx)
+  // 1. USER SESSION & ELO PROFILE (Synchronized from Supabase)
   // ---------------------------------------------------------------------------
   const [user] = useState(() => {
     try {
@@ -49,6 +64,65 @@ export default function Lobby() {
     };
   });
 
+  const [userElo, setUserElo] = useState(() => {
+    try {
+      const cachedElo = localStorage.getItem(`codeclash_elo_${user.id}`);
+      return cachedElo ? Number(cachedElo) || 1200 : 1200;
+    } catch {
+      return 1200;
+    }
+  });
+
+  const [onlineCount, setOnlineCount] = useState(1);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadUserStatsAndHealth() {
+      // Fetch backend health for active rooms / live activity
+      try {
+        const res = await fetch(`${API_URL}/health`);
+        const data = await res.json();
+        if (mounted && data) {
+          const activeRooms = Number(data.activeRooms) || 0;
+          setOnlineCount(Math.max(1, activeRooms * 2 + 1));
+        }
+      } catch {
+        // Silent fallback
+      }
+
+      // Fetch user wins from Supabase profiles to derive/sync Elo
+      if (user?.id && user.id !== 'guest') {
+        try {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('total_wins')
+            .eq('id', user.id)
+            .single();
+
+          if (mounted && profile) {
+            const wins = Number(profile.total_wins) || 0;
+            const syncedElo = 1200 + wins * 16;
+            setUserElo((prev) => {
+              const best = Math.max(prev, syncedElo);
+              localStorage.setItem(`codeclash_elo_${user.id}`, String(best));
+              return best;
+            });
+          }
+        } catch {
+          // Optional query fallback
+        }
+      }
+    }
+
+    loadUserStatsAndHealth();
+    const interval = setInterval(loadUserStatsAndHealth, 25000);
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
+  }, [user?.id]);
+
   const handleLogout = async () => {
     try {
       await supabase.auth.signOut();
@@ -60,10 +134,10 @@ export default function Lobby() {
   };
 
   // ---------------------------------------------------------------------------
-  // 2. CARD 1: 1VS1 OTAQ QUR
+  // 2. 1v1 DUEL STATE
   // ---------------------------------------------------------------------------
   const [isCreating1v1, setIsCreating1v1] = useState(false);
-  const [duelLength, setDuelLength] = useState('blitz'); // 'blitz' (3 questions / 15m) or 'classic' (5 questions / 25m)
+  const [duelLength, setDuelLength] = useState('blitz'); // 'blitz' (3Q / 15m) or 'classic' (5Q / 25m)
 
   const handleCreate1v1Room = async () => {
     try {
@@ -92,7 +166,7 @@ export default function Lobby() {
   };
 
   // ---------------------------------------------------------------------------
-  // 3. CARD 2: KODLA OTAĞA GİR
+  // 3. JOIN BY CODE STATE
   // ---------------------------------------------------------------------------
   const [joinCode, setJoinCode] = useState('');
 
@@ -104,16 +178,12 @@ export default function Lobby() {
   };
 
   // ---------------------------------------------------------------------------
-  // 4. CARD 3: YARIŞ QUR (CUSTOM TOURNAMENT BUILDER)
+  // 4. TOURNAMENT BUILDER STATE
   // ---------------------------------------------------------------------------
-  const [showTournamentBuilder, setShowTournamentBuilder] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [isCreatingTournament, setIsCreatingTournament] = useState(false);
-
-  // Stored questions list for the tournament
   const [tournamentQuestions, setTournamentQuestions] = useState([]);
 
-  // Active question input form states (Clean, streamlined)
   const [qTitle, setQTitle] = useState('');
   const [qStatement, setQStatement] = useState('');
   const [qBaseCode, setQBaseCode] = useState(DEFAULT_PYTHON_STARTER);
@@ -155,7 +225,6 @@ export default function Lobby() {
       return;
     }
 
-    // Preserve newlines directly as problem_statement without artificial prefixes
     const cleanStatement = qStatement.replace(/\r\n/g, '\n').trim();
 
     const newQuestion = {
@@ -167,7 +236,6 @@ export default function Lobby() {
 
     setTournamentQuestions((prev) => [...prev, newQuestion]);
 
-    // Reset inputs for the next question
     setQTitle('');
     setQStatement('');
     setQBaseCode(DEFAULT_PYTHON_STARTER);
@@ -195,15 +263,16 @@ export default function Lobby() {
           title: q.title,
           problem_statement: q.problem_statement,
           base_code: q.starter_code || q.base_code || DEFAULT_PYTHON_STARTER,
-          test_cases: Array.isArray(q.test_cases) && q.test_cases.length > 0
-            ? q.test_cases
-            : (q.visible_tests || []),
+          test_cases:
+            Array.isArray(q.test_cases) && q.test_cases.length > 0
+              ? q.test_cases
+              : q.visible_tests || [],
         }));
         setTournamentQuestions((prev) => [...prev, ...selected]);
       } else {
         alert('Sual bankından suallar yüklənə bilmədi.');
       }
-    } catch (e) {
+    } catch {
       alert('Sual bankına qoşularkən xəta baş verdi.');
     }
   };
@@ -241,493 +310,612 @@ export default function Lobby() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-gray-100 flex flex-col font-sans select-none">
-      {/* =====================================================================
-          HEADER & LOGGED-IN USER INFO
-      ====================================================================== */}
-      <header className="border-b border-gray-800 bg-[#0f172a]/80 backdrop-blur-md px-6 py-4 flex items-center justify-between sticky top-0 z-40">
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 shadow-lg shadow-cyan-900/40">
-            <Flame className="w-6 h-6 text-white animate-pulse" />
-          </div>
-          <div>
-            <h1 className="text-xl font-extrabold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400">
-              CODE CLASH
-            </h1>
-            <p className="text-[10px] text-gray-400 font-mono tracking-wider">
-              REAL-TIME PYTHON BATTLE ARENA
-            </p>
-          </div>
-        </div>
+    <div className="min-h-screen bg-[#262421] text-white font-sans select-none">
+      {/* Persistent Chess.com-style Sidebar (Desktop) & Top/Bottom Nav (Mobile) */}
+      <AppSidebar
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        user={user}
+        userElo={userElo}
+        onlineCount={onlineCount}
+        onLogout={handleLogout}
+      />
 
-        {/* User Identity & Logout Button */}
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2.5 bg-[#111827] border border-gray-800 px-3.5 py-1.5 rounded-xl shadow-inner">
-            <div className="w-7 h-7 rounded-lg bg-cyan-950 border border-cyan-500/40 flex items-center justify-center text-cyan-400 font-bold text-xs uppercase font-mono">
-              {user.username ? user.username.charAt(0) : 'U'}
-            </div>
-            <div className="flex flex-col text-left">
-              <span className="text-xs font-bold text-white font-mono leading-tight">
-                {user.username}
-              </span>
-              {user.email && (
-                <span className="text-[10px] text-gray-500 font-mono leading-none mt-0.5 max-w-[130px] sm:max-w-[200px] truncate">
-                  {user.email}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <button
-            onClick={handleLogout}
-            title="Sistemdən çıxış"
-            className="flex items-center space-x-1.5 px-3 py-2 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/30 hover:border-rose-500/60 rounded-xl text-xs font-bold text-rose-300 transition-colors shadow-sm"
-          >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">Çıxış</span>
-          </button>
-        </div>
-      </header>
-
-      {/* =====================================================================
-          MAIN CONTENT AREA
-      ====================================================================== */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 flex flex-col justify-center">
-        {/* Welcome Tagline */}
-        <div className="mb-8 text-center sm:text-left">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-400 text-xs font-mono mb-3">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Avtomatlaşdırılmış Test və Real-Time Kod Döyüşü</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Xoş gəldin,{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">
-              {user.username}
-            </span>
-          </h2>
-          <p className="text-sm text-gray-400 mt-1 max-w-2xl">
-            1v1 duelə başla, otaq kodu ilə daxil ol və ya öz xüsusi suallarınla turnir təşkil et.
-          </p>
-        </div>
-
-        {/* 3 Main Action Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* -----------------------------------------------------------------
-              CARD 1: 1vs1 Otaq Qur
-          ------------------------------------------------------------------ */}
-          <div className="bg-[#0f172a]/90 border border-gray-800 hover:border-cyan-500/50 rounded-2xl p-6 flex flex-col justify-between shadow-xl transition-all duration-200 group">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-cyan-950 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-5 group-hover:scale-105 transition-transform">
-                <Swords className="w-6 h-6" />
-              </div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white">1vs1 Otaq Qur</h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-900/60 text-cyan-300 border border-cyan-700/50 font-bold">
-                  {duelLength === 'classic' ? '25 DƏQ • 5 SUAL' : '15 DƏQ • 3 SUAL'}
-                </span>
-              </div>
-              <p className="text-xs text-gray-400 mt-2.5 leading-relaxed">
-                1v1 duel otağı yaradın və kodu rəqiblə bölüşün. Formatı seçin (Blitz və ya Klassik) — rəqib daxil olan kimi yarış avtomatik başlayacaq.
-              </p>
-
-              {/* Match Length Selector */}
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDuelLength('blitz')}
-                  className={`py-2 px-3 rounded-xl border text-xs font-mono font-bold transition-all flex flex-col items-center justify-center space-y-0.5 ${
-                    duelLength === 'blitz'
-                      ? 'bg-cyan-950/80 border-cyan-500 text-cyan-300 shadow-md shadow-cyan-950/40'
-                      : 'bg-[#111827] border-gray-800 text-gray-400 hover:text-white hover:border-gray-700'
-                  }`}
-                >
-                  <span className="text-white text-[11px]">⚡ 3 Sual (Blitz)</span>
-                  <span className="text-[10px] text-cyan-400/80">15 dəqiqə</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDuelLength('classic')}
-                  className={`py-2 px-3 rounded-xl border text-xs font-mono font-bold transition-all flex flex-col items-center justify-center space-y-0.5 ${
-                    duelLength === 'classic'
-                      ? 'bg-blue-950/80 border-blue-500 text-blue-300 shadow-md shadow-blue-950/40'
-                      : 'bg-[#111827] border-gray-800 text-gray-400 hover:text-white hover:border-gray-700'
-                  }`}
-                >
-                  <span className="text-white text-[11px]">🏆 5 Sual (Klassik)</span>
-                  <span className="text-blue-400/80">25 dəqiqə</span>
-                </button>
-              </div>
-
-              <div className="mt-4 bg-[#111827] border border-gray-800/80 rounded-xl p-3 space-y-1 text-xs font-mono text-gray-400">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Oyunçu sayı:</span>
-                  <strong className="text-cyan-300">2 Oyunçu</strong>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Format:</span>
-                  <strong className="text-cyan-300">
-                    {duelLength === 'classic' ? '5 Sual (Klassik)' : '3 Sual (Blitz)'}
-                  </strong>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Müddət:</span>
-                  <strong className="text-cyan-300">
-                    {duelLength === 'classic' ? '25 Dəqiqə (1500s)' : '15 Dəqiqə (900s)'}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={handleCreate1v1Room}
-              disabled={isCreating1v1}
-              className="mt-6 w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-lg shadow-cyan-950/60 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
-            >
-              {isCreating1v1 ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Otaq Yaradılır...</span>
-                </>
-              ) : (
-                <>
-                  <span>1vs1 Otaq Yarat</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* -----------------------------------------------------------------
-              CARD 2: Kodla Otağa Gir
-          ------------------------------------------------------------------ */}
-          <div className="bg-[#0f172a]/90 border border-gray-800 hover:border-blue-500/50 rounded-2xl p-6 flex flex-col justify-between shadow-xl transition-all duration-200 group">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-blue-950 border border-blue-500/30 flex items-center justify-center text-blue-400 mb-5 group-hover:scale-105 transition-transform">
-                <KeyRound className="w-6 h-6" />
-              </div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white">Kodla Otağa Gir</h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-900/60 text-blue-300 border border-blue-700/50 font-bold">
-                  TEZ GİRİŞ
-                </span>
-              </div>
-              <p className="text-xs text-gray-400 mt-2.5 leading-relaxed">
-                Dostunuzun və ya turnir təşkilatçısının verdiyi 6 simvollu kodu daxil edərək istənilən
-                1v1 duelə və ya turnirə dərhal qoşulun.
-              </p>
-
-              <form onSubmit={handleJoinByCode} className="mt-5 space-y-2">
-                <label className="text-xs font-mono text-gray-300 font-medium">6 Simvollu Kod:</label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  placeholder="MƏS: 8X4K9L"
-                  className="w-full bg-[#111827] border border-gray-800 rounded-xl px-4 py-2.5 text-center text-base tracking-[0.25em] font-mono font-bold text-cyan-300 uppercase placeholder-gray-600 focus:outline-none focus:border-blue-500"
-                />
-              </form>
-            </div>
-
-            <button
-              onClick={handleJoinByCode}
-              disabled={joinCode.trim().length !== 6}
-              className="mt-6 w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-950/60 transition-all flex items-center justify-center space-x-2 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <span>Otağa Daxil Ol</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* -----------------------------------------------------------------
-              CARD 3: Yarış Qur (Custom Tournament)
-          ------------------------------------------------------------------ */}
-          <div className="bg-[#0f172a]/90 border border-gray-800 hover:border-purple-500/50 rounded-2xl p-6 flex flex-col justify-between shadow-xl transition-all duration-200 group">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-purple-950 border border-purple-500/30 flex items-center justify-center text-purple-400 mb-5 group-hover:scale-105 transition-transform">
-                <Trophy className="w-6 h-6" />
-              </div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white">Yarış Qur (Turnir)</h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-900/60 text-purple-300 border border-purple-700/50 font-bold">
-                  XÜSUSİ TURNİR
-                </span>
-              </div>
-              <p className="text-xs text-gray-400 mt-2.5 leading-relaxed">
-                İstədiyiniz müddəti təyin edin, öz xüsusi Python suallarınızı tək-tək əlavə edin və
-                100-ə qədər iştirakçı üçün turnir təşkil edin.
-              </p>
-
-              <div className="mt-5 bg-[#111827] border border-gray-800/80 rounded-xl p-3 space-y-1 text-xs font-mono text-gray-400">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Əlavə edilən suallar:</span>
-                  <strong className="text-purple-300">{tournamentQuestions.length} Sual</strong>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Maksimum oyunçu:</span>
-                  <strong className="text-purple-300">100 Nəfər</strong>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setShowTournamentBuilder((prev) => !prev)}
-              className="mt-6 w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-950/60 transition-all flex items-center justify-center space-x-2"
-            >
-              <span>{showTournamentBuilder ? 'Konfiquratoru Gizlə' : 'Turnir Suallarını Təyin Et'}</span>
-              {showTournamentBuilder ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* =====================================================================
-            CARD 3 EXPANDED: INTERACTIVE TOURNAMENT BUILDER PANEL
-        ====================================================================== */}
-        {showTournamentBuilder && (
-          <div className="mt-8 bg-[#0f172a] border border-purple-500/40 rounded-2xl p-6 md:p-8 shadow-2xl animate-in fade-in slide-in-from-top-2">
-            <div className="flex items-center justify-between pb-4 border-b border-gray-800">
-              <div className="flex items-center space-x-3">
-                <Sparkles className="w-5 h-5 text-purple-400" />
-                <h3 className="text-lg font-extrabold text-white">Xüsusi Turnir Yaradıcısı</h3>
-              </div>
-              <div className="flex items-center space-x-2 text-xs font-mono">
-                <Clock className="w-4 h-4 text-purple-400" />
-                <span>Yarış Müddəti (Dəqiqə):</span>
-                <input
-                  type="number"
-                  min="5"
-                  max="180"
-                  value={durationMinutes}
-                  onChange={(e) => setDurationMinutes(e.target.value)}
-                  className="w-16 bg-[#111827] border border-gray-700 rounded px-2 py-1 text-center text-white font-bold"
-                />
-              </div>
-            </div>
-
-            {/* Quick Sual Bankından Əlavə Et Buttons */}
-            <div className="mt-4 p-3.5 bg-purple-950/30 border border-purple-500/20 rounded-xl flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center space-x-2 text-xs font-mono text-purple-200">
-                <Zap className="w-4 h-4 text-purple-400 shrink-0" />
-                <span>Rəsmi Sual Bankından (30 sual) turnirə sual yüklə:</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => handleAddFromQuestionBank(3)}
-                  className="px-3 py-1.5 rounded-lg bg-purple-900/60 hover:bg-purple-800 border border-purple-500/40 text-purple-200 text-xs font-mono font-bold transition-all"
-                >
-                  + 3 Sual (Blitz)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAddFromQuestionBank(5)}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-900/60 hover:bg-indigo-800 border border-indigo-500/40 text-indigo-200 text-xs font-mono font-bold transition-all"
-                >
-                  + 5 Sual (Klassik)
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
-              {/* Form to add questions one-by-one */}
-              <div className="lg:col-span-7 bg-[#111827] border border-gray-800/80 rounded-xl p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center space-x-1.5">
-                    <FileText className="w-4 h-4" />
-                    <span>Yeni Sual Əlavə Et</span>
-                  </h4>
-                  <span className="text-[11px] font-mono text-gray-500">Python 3</span>
-                </div>
-
-                {/* Sualın başlığı */}
+      {/* Main Content Container */}
+      <div className="md:pl-[240px] min-h-screen flex flex-col pb-20 md:pb-8">
+        <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 md:p-8">
+          {/* =================================================================
+              TAB 1: ⚔️ 1v1 ONLINE LOBBY
+          ================================================================== */}
+          {activeTab === 'duel' && (
+            <div className="space-y-6">
+              {/* Chess.com-style Play Header */}
+              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                  <label className="text-[11px] font-mono text-gray-300 font-medium">Sualın Başlığı:</label>
-                  <input
-                    type="text"
-                    value={qTitle}
-                    onChange={(e) => setQTitle(e.target.value)}
-                    placeholder="Məs: Ədədlərin Cəmi və ya Two Sum"
-                    className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-xs text-white font-mono mt-1 focus:outline-none focus:border-purple-500 transition-colors"
-                  />
+                  <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-[#262421] border border-[#3d3a36] text-[#81b64c] text-xs font-bold mb-2.5">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Real-Time Python Kod Dueli</span>
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                    Xoş gəldin, <span className="text-[#81b64c]">{user.username}</span>
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#bababa] mt-1 max-w-xl">
+                    Blitz (3 sual) və ya Klassik (5 sual) formatını seçərək 1v1 duel otağı yarat və ya 6 simvollu kodla dərhal oyuna qoşul.
+                  </p>
                 </div>
 
-                {/* Məsələnin şərti (Preserves newlines cleanly) */}
-                <div>
-                  <label className="text-[11px] font-mono text-gray-300 font-medium">
-                    Məsələnin Şərti (Problem Statement):
-                  </label>
-                  <textarea
-                    rows={5}
-                    value={qStatement}
-                    onChange={(e) => setQStatement(e.target.value)}
-                    placeholder="Məsələnin mətnini, qaydalarını, giriş-çıxış tələblərini və məhdudiyyətlərini qeyd edin..."
-                    className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2.5 text-xs text-gray-200 mt-1 focus:outline-none focus:border-purple-500 font-sans whitespace-pre-wrap resize-y leading-relaxed"
-                  />
+                {/* Live Online & Elo Status Badges */}
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <div className="bg-[#262421] border border-[#3d3a36] rounded-lg px-4 py-2.5 flex items-center space-x-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c] animate-pulse" />
+                    <div>
+                      <span className="text-[10px] text-[#bababa] uppercase font-bold block leading-none">
+                        Onlayn
+                      </span>
+                      <span className="text-sm font-extrabold text-white font-mono">
+                        {onlineCount} Oyunçu
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-[#262421] border border-[#3d3a36] rounded-lg px-4 py-2.5 flex items-center space-x-2.5">
+                    <Trophy className="w-5 h-5 text-[#81b64c]" />
+                    <div>
+                      <span className="text-[10px] text-[#bababa] uppercase font-bold block leading-none">
+                        Elo Reytinq
+                      </span>
+                      <span className="text-sm font-extrabold text-[#95c662] font-mono">
+                        {userElo}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2-Column Main Action Area (Chess.com Play Grid) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* LEFT 7 COLS: PLAY 1v1 ONLINE CARD */}
+                <div className="lg:col-span-7 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 flex flex-col justify-between shadow-lg">
+                  <div>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c]">
+                          <Swords className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <h2 className="text-lg font-extrabold text-white">
+                            1v1 Duel Başlat
+                          </h2>
+                          <span className="text-xs text-[#bababa]">
+                            Elo reytinqinə uyğun suallar seçilir
+                          </span>
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded bg-[#769656]/25 border border-[#769656]/50 text-[#95c662] font-mono text-[11px] font-bold">
+                        {duelLength === 'classic' ? '25 DƏQ • 5 SUAL' : '15 DƏQ • 3 SUAL'}
+                      </span>
+                    </div>
+
+                    {/* Chess.com Time Control Cards: Blitz vs Classic */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+                      <button
+                        type="button"
+                        onClick={() => setDuelLength('blitz')}
+                        className={`p-4 rounded-xl border-2 text-left transition-all ${
+                          duelLength === 'blitz'
+                            ? 'bg-[#262421] border-[#81b64c] shadow-md'
+                            : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-sm font-extrabold text-white">
+                            ⚡ Blitz Duel
+                          </span>
+                          {duelLength === 'blitz' && (
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
+                          )}
+                        </div>
+                        <p className="text-xs font-mono font-bold text-[#95c662]">
+                          3 Sual • 15 Dəqiqə
+                        </p>
+                        <p className="text-[11px] text-[#bababa] mt-1">
+                          Sürətli alqoritm qarşılaşması
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDuelLength('classic')}
+                        className={`p-4 rounded-xl border-2 text-left transition-all ${
+                          duelLength === 'classic'
+                            ? 'bg-[#262421] border-[#81b64c] shadow-md'
+                            : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-sm font-extrabold text-white">
+                            🏆 Klassik Duel
+                          </span>
+                          {duelLength === 'classic' && (
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
+                          )}
+                        </div>
+                        <p className="text-xs font-mono font-bold text-[#95c662]">
+                          5 Sual • 25 Dəqiqə
+                        </p>
+                        <p className="text-[11px] text-[#bababa] mt-1">
+                          Dərin kodlaşdırma və strategiya
+                        </p>
+                      </button>
+                    </div>
+
+                    {/* Summary Table */}
+                    <div className="mt-4 bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 space-y-1.5 text-xs font-mono">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#bababa]">Oyunçu sayı:</span>
+                        <span className="font-bold text-white">2 Oyunçu (1vs1)</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#bababa]">Anti-Təkrar Sistemi:</span>
+                        <span className="font-bold text-[#81b64c]">Aktiv ✓</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#bababa]">Müddət:</span>
+                        <span className="font-bold text-white">
+                          {duelLength === 'classic' ? '25 Dəqiqə (1500s)' : '15 Dəqiqə (900s)'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Signature Chess.com 3D Green Play Button */}
+                  <button
+                    type="button"
+                    onClick={handleCreate1v1Room}
+                    disabled={isCreating1v1}
+                    className="mt-6 w-full py-3.5 px-6 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+                  >
+                    {isCreating1v1 ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span>Otaq Yaradılır...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>⚔️ 1vs1 Otaq Yarat</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                {/* Başlanğıc kod */}
-                <div>
-                  <label className="text-[11px] font-mono text-gray-300 font-medium">
-                    Başlanğıc Kodu (Boilerplate):
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={qBaseCode}
-                    onChange={(e) => setQBaseCode(e.target.value)}
-                    className="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-xs text-cyan-300 font-mono mt-1 focus:outline-none focus:border-purple-500"
-                  />
-                </div>
+                {/* RIGHT 5 COLS: JOIN BY CODE + QUICK CARDS */}
+                <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
+                  {/* Join by Room Code */}
+                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 shadow-lg">
+                    <div className="flex items-center space-x-3 mb-3">
+                      <div className="w-10 h-10 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c]">
+                        <KeyRound className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-extrabold text-white">
+                          Kodla Otağa Gir
+                        </h3>
+                        <span className="text-xs text-[#bababa]">
+                          1v1 və ya Turnirə dərhal qoşul
+                        </span>
+                      </div>
+                    </div>
 
-                {/* Yoxlama Testləri (Input & Expected Output rows) */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-[11px] font-mono text-gray-300 font-semibold flex items-center space-x-1.5">
-                      <Code2 className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Yoxlama Testləri ({qTestCases.length}):</span>
-                    </label>
+                    <form onSubmit={handleJoinByCode} className="mt-4 space-y-3">
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={joinCode}
+                        onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                        placeholder="MƏS: 8X4K9L"
+                        className="w-full bg-[#262421] border border-[#3d3a36] rounded-lg px-4 py-3 text-center text-lg tracking-[0.25em] font-mono font-extrabold text-[#95c662] uppercase placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={joinCode.trim().length !== 6}
+                        className="w-full py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <span>Otağa Daxil Ol</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Quick Jump Cards: Tournament, Video Lessons, Leaderboard */}
+                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-4 space-y-2.5">
                     <button
                       type="button"
-                      onClick={handleAddTestCase}
-                      className="text-[11px] font-mono text-purple-400 hover:text-purple-300 flex items-center space-x-1 px-2.5 py-1 rounded bg-purple-950/60 border border-purple-500/30 hover:border-purple-500/60 transition-colors"
+                      onClick={() => handleSelectTab('tournament')}
+                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Test Əlavə Et</span>
+                      <div className="flex items-center space-x-3 text-left">
+                        <Trophy className="w-5 h-5 text-amber-400" />
+                        <div>
+                          <span className="text-xs font-extrabold text-white block">
+                            30 Nəfərlik Turnir Təşkil Et
+                          </span>
+                          <span className="text-[11px] text-[#bababa]">
+                            Öz suallarınla və ya 30-luq bankla yarış
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('lessons')}
+                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
+                    >
+                      <div className="flex items-center space-x-3 text-left">
+                        <PlayCircle className="w-5 h-5 text-[#81b64c]" />
+                        <div>
+                          <span className="text-xs font-extrabold text-white block">
+                            Video Dərslər & Taktikalar
+                          </span>
+                          <span className="text-[11px] text-[#bababa]">
+                            Python, Massivlər və Alqoritm izahları
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('leaderboard')}
+                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
+                    >
+                      <div className="flex items-center space-x-3 text-left">
+                        <BarChart3 className="w-5 h-5 text-[#95c662]" />
+                        <div>
+                          <span className="text-xs font-extrabold text-white block">
+                            Canlı Elo Liderlik Cədvəli
+                          </span>
+                          <span className="text-[11px] text-[#bababa]">
+                            Reytinq sıralamasını izlə
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =================================================================
+              TAB 2: 🏆 TOURNAMENT LOBBY & CUSTOM BUILDER
+          ================================================================== */}
+          {activeTab === 'tournament' && (
+            <div className="space-y-6">
+              {/* Tournament Top Banner & Quick Join */}
+              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-start space-x-3.5">
+                  <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-2xl shrink-0">
+                    🏆
+                  </div>
+                  <div>
+                    <div className="flex items-center space-x-2">
+                      <h2 className="text-xl sm:text-2xl font-extrabold text-white">
+                        Turnir Mərkəzi
+                      </h2>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
+                        30+ İştirakçı Dəstəyi
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#bababa] mt-1">
+                      Öz xüsusi suallarınızı və ya rəsmi 30 suallıq bankı əlavə edərək turnir başladın, yaxud kodla qoşulun.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Quick Tournament Room Join */}
+                <form
+                  onSubmit={handleJoinByCode}
+                  className="flex items-center space-x-2 bg-[#262421] border border-[#3d3a36] p-1.5 rounded-lg shrink-0"
+                >
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    placeholder="TURNİR KODU"
+                    className="w-32 bg-transparent px-3 py-1.5 text-xs font-mono font-extrabold text-[#95c662] uppercase placeholder-[#6d6963] focus:outline-none tracking-widest"
+                  />
+                  <button
+                    type="submit"
+                    disabled={joinCode.trim().length !== 6}
+                    className="px-4 py-2 rounded-md bg-[#81b64c] hover:bg-[#95c662] text-white font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-colors"
+                  >
+                    Qoşul
+                  </button>
+                </form>
+              </div>
+
+              {/* Tournament Builder Panel */}
+              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 shadow-xl">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#3d3a36]">
+                  <div className="flex items-center space-x-2.5">
+                    <Sparkles className="w-5 h-5 text-[#81b64c]" />
+                    <h3 className="text-lg font-extrabold text-white">
+                      Xüsusi Turnir Yaradıcısı
+                    </h3>
+                  </div>
+
+                  <div className="flex items-center space-x-3 text-xs font-mono">
+                    <div className="flex items-center space-x-1.5 text-[#bababa]">
+                      <Users className="w-4 h-4 text-[#81b64c]" />
+                      <span>Maks: 100 Oyunçu</span>
+                    </div>
+                    <div className="flex items-center space-x-2 bg-[#262421] border border-[#3d3a36] px-3 py-1.5 rounded-lg">
+                      <Clock className="w-4 h-4 text-[#81b64c]" />
+                      <span className="text-[#bababa]">Müddət (Dəq):</span>
+                      <input
+                        type="number"
+                        min="5"
+                        max="180"
+                        value={durationMinutes}
+                        onChange={(e) => setDurationMinutes(e.target.value)}
+                        className="w-14 bg-[#1f1e1b] border border-[#3d3a36] rounded px-1.5 py-0.5 text-center text-white font-bold focus:outline-none focus:border-[#81b64c]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Load from Official 30-Question Bank */}
+                <div className="mt-4 p-3.5 bg-[#262421] border border-[#3d3a36] rounded-lg flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center space-x-2 text-xs text-[#e5e5e5]">
+                    <Zap className="w-4 h-4 text-[#81b64c] shrink-0" />
+                    <span>
+                      Rəsmi Sual Bankından (30 sual) turnirə hazır sual əlavə et:
+                    </span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => handleAddFromQuestionBank(3)}
+                      className="px-3 py-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-[#95c662] text-xs font-mono font-bold transition-all"
+                    >
+                      + 3 Sual (Blitz)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddFromQuestionBank(5)}
+                      className="px-3 py-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-white text-xs font-mono font-bold transition-all"
+                    >
+                      + 5 Sual (Klassik)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+                  {/* Left 7 Cols: Question Form (Title, Problem Statement, Starter Code, Test Cases) */}
+                  <div className="lg:col-span-7 bg-[#262421] border border-[#3d3a36] rounded-xl p-5 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#81b64c] flex items-center space-x-1.5">
+                        <FileText className="w-4 h-4" />
+                        <span>Yeni Sual Əlavə Et</span>
+                      </h4>
+                      <span className="text-[11px] font-mono text-[#bababa]">Python 3</span>
+                    </div>
+
+                    {/* Title */}
+                    <div>
+                      <label className="text-[11px] font-mono text-[#bababa] font-semibold">
+                        Sualın Başlığı:
+                      </label>
+                      <input
+                        type="text"
+                        value={qTitle}
+                        onChange={(e) => setQTitle(e.target.value)}
+                        placeholder="Məs: Ədədlərin Cəmi və ya Two Sum"
+                        className="w-full bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-2.5 text-xs text-white font-mono mt-1 focus:outline-none focus:border-[#81b64c] transition-colors"
+                      />
+                    </div>
+
+                    {/* Problem Statement */}
+                    <div>
+                      <label className="text-[11px] font-mono text-[#bababa] font-semibold">
+                        Məsələnin Şərti (Problem Statement):
+                      </label>
+                      <textarea
+                        rows={5}
+                        value={qStatement}
+                        onChange={(e) => setQStatement(e.target.value)}
+                        placeholder="Məsələnin mətnini, qaydalarını və məhdudiyyətlərini qeyd edin..."
+                        className="w-full bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-2.5 text-xs text-[#e5e5e5] mt-1 focus:outline-none focus:border-[#81b64c] font-sans whitespace-pre-wrap resize-y leading-relaxed"
+                      />
+                    </div>
+
+                    {/* Starter Code */}
+                    <div>
+                      <label className="text-[11px] font-mono text-[#bababa] font-semibold">
+                        Başlanğıc Kodu (Starter Code):
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={qBaseCode}
+                        onChange={(e) => setQBaseCode(e.target.value)}
+                        className="w-full bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-2.5 text-xs text-[#95c662] font-mono mt-1 focus:outline-none focus:border-[#81b64c]"
+                      />
+                    </div>
+
+                    {/* Test Cases */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-[11px] font-mono text-[#bababa] font-semibold flex items-center space-x-1.5">
+                          <Code2 className="w-3.5 h-3.5 text-[#81b64c]" />
+                          <span>Yoxlama Testləri ({qTestCases.length}):</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleAddTestCase}
+                          className="text-[11px] font-mono text-[#95c662] hover:text-white flex items-center space-x-1 px-2.5 py-1 rounded bg-[#312e2b] border border-[#3d3a36] hover:border-[#81b64c] transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Test Əlavə Et</span>
+                        </button>
+                      </div>
+
+                      <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+                        {qTestCases.map((tc, idx) => (
+                          <div
+                            key={idx}
+                            className="bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-3 space-y-2"
+                          >
+                            <div className="flex items-center justify-between border-b border-[#3d3a36] pb-1.5">
+                              <span className="text-[11px] font-mono text-[#81b64c] font-bold">
+                                Test #{idx + 1}
+                              </span>
+                              {qTestCases.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveTestCase(idx)}
+                                  className="text-[#bababa] hover:text-rose-400 p-1 transition-colors rounded"
+                                  title="Testi sil"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div>
+                                <label className="text-[10px] font-mono text-[#bababa] mb-1 block">
+                                  Giriş (Input):
+                                </label>
+                                <textarea
+                                  rows={2}
+                                  value={tc.input}
+                                  onChange={(e) =>
+                                    handleUpdateTestCase(idx, 'input', e.target.value)
+                                  }
+                                  placeholder={`5\n1 2 3 4 5`}
+                                  className="w-full bg-[#262421] border border-[#3d3a36] rounded-lg p-2 text-xs font-mono text-white focus:outline-none focus:border-[#81b64c] whitespace-pre resize-y"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="text-[10px] font-mono text-[#bababa] mb-1 block">
+                                  Gözlənilən Çıxış:
+                                </label>
+                                <textarea
+                                  rows={2}
+                                  value={tc.expectedOutput}
+                                  onChange={(e) =>
+                                    handleUpdateTestCase(idx, 'expectedOutput', e.target.value)
+                                  }
+                                  placeholder="15"
+                                  className="w-full bg-[#262421] border border-[#3d3a36] rounded-lg p-2 text-xs font-mono text-[#95c662] focus:outline-none focus:border-[#81b64c] whitespace-pre resize-y"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAddQuestionToTournament}
+                      className="w-full py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-white transition-colors flex items-center justify-center space-x-1.5"
+                    >
+                      <Plus className="w-4 h-4 text-[#81b64c]" />
+                      <span>Sualı Turnir Siyahısına Əlavə Et</span>
                     </button>
                   </div>
 
-                  <div className="space-y-3 max-h-72 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-gray-800">
-                    {qTestCases.map((tc, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-gray-950/80 border border-gray-800 rounded-xl p-3 space-y-2 relative"
-                      >
-                        <div className="flex items-center justify-between border-b border-gray-800/80 pb-1.5">
-                          <span className="text-[11px] font-mono text-purple-300 font-bold flex items-center space-x-1">
-                            <span>Test #{idx + 1}</span>
-                          </span>
-                          {qTestCases.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveTestCase(idx)}
-                              className="text-gray-500 hover:text-rose-400 p-1 transition-colors rounded"
-                              title="Testi sil"
+                  {/* Right 5 Cols: Added Questions & Launch Button */}
+                  <div className="lg:col-span-5 flex flex-col justify-between bg-[#262421] border border-[#3d3a36] rounded-xl p-5">
+                    <div>
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#bababa] pb-3 border-b border-[#3d3a36] flex items-center justify-between">
+                        <span>Turnir Sualları</span>
+                        <span className="text-[#81b64c] font-mono">
+                          {tournamentQuestions.length} Sual
+                        </span>
+                      </h4>
+
+                      {tournamentQuestions.length === 0 ? (
+                        <div className="py-12 text-center text-[#bababa] text-xs font-mono leading-relaxed">
+                          Hələ sual əlavə edilməyib. Yuxarıdan rəsmi sual bankından sual yükləyin və ya soldakı formdan əlavə edin.
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5 mt-3 max-h-80 overflow-y-auto pr-1">
+                          {tournamentQuestions.map((q, idx) => (
+                            <div
+                              key={idx}
+                              className="bg-[#312e2b] border border-[#3d3a36] rounded-lg p-3 flex items-center justify-between"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                              <div className="min-w-0 pr-2">
+                                <span className="text-xs font-bold text-white block truncate">
+                                  #{idx + 1}. {q.title}
+                                </span>
+                                <span className="text-[10px] font-mono text-[#bababa]">
+                                  {q.test_cases?.length || 0} Test Nümunəsi
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveQuestionFromTournament(idx)}
+                                className="text-[#bababa] hover:text-rose-400 p-1 transition-colors shrink-0"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
                         </div>
+                      )}
+                    </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="text-[10px] font-mono text-gray-400 mb-1 block">
-                              Giriş (Input):
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={tc.input}
-                              onChange={(e) => handleUpdateTestCase(idx, 'input', e.target.value)}
-                              placeholder={`5\n1 2 3 4 5`}
-                              className="w-full bg-gray-900 border border-gray-700/80 rounded-lg p-2 text-xs font-mono text-gray-200 focus:outline-none focus:border-purple-500 whitespace-pre resize-y"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="text-[10px] font-mono text-gray-400 mb-1 block">
-                              Gözlənilən Çıxış (Expected Output):
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={tc.expectedOutput}
-                              onChange={(e) =>
-                                handleUpdateTestCase(idx, 'expectedOutput', e.target.value)
-                              }
-                              placeholder={`15`}
-                              className="w-full bg-gray-900 border border-gray-700/80 rounded-lg p-2 text-xs font-mono text-emerald-400 focus:outline-none focus:border-purple-500 whitespace-pre resize-y"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                    <button
+                      type="button"
+                      onClick={handleCreateTournament}
+                      disabled={isCreatingTournament || tournamentQuestions.length === 0}
+                      className="mt-6 w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-40"
+                    >
+                      {isCreatingTournament ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <span>Turnir Yaradılır...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Yarışı Yarat ({tournamentQuestions.length} Sual)</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleAddQuestionToTournament}
-                  className="w-full py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider bg-purple-900/50 hover:bg-purple-800/60 border border-purple-500/40 text-purple-200 transition-colors flex items-center justify-center space-x-1.5 shadow-md"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>+ Sualı Turnir Siyahısına Əlavə Et</span>
-                </button>
-              </div>
-
-              {/* Added Questions List & Final Launch Button */}
-              <div className="lg:col-span-5 flex flex-col justify-between">
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-300 pb-2 border-b border-gray-800 flex items-center justify-between">
-                    <span>Əlavə Olunmuş Suallar</span>
-                    <span className="text-cyan-400 font-mono">{tournamentQuestions.length} Sual</span>
-                  </h4>
-
-                  {tournamentQuestions.length === 0 ? (
-                    <div className="py-12 text-center text-gray-500 text-xs font-mono">
-                      Hələ sual əlavə edilməyib. Soldakı form vasitəsilə ən azı 1 sual daxil edin.
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5 mt-3 max-h-72 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-gray-800">
-                      {tournamentQuestions.map((q, idx) => (
-                        <div
-                          key={idx}
-                          className="bg-[#111827] border border-gray-800 rounded-xl p-3 flex items-center justify-between"
-                        >
-                          <div>
-                            <span className="text-xs font-bold text-white block">
-                              #{idx + 1}. {q.title}
-                            </span>
-                            <span className="text-[10px] font-mono text-gray-500">
-                              {q.test_cases?.length || 0} Test Nümunəsi
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveQuestionFromTournament(idx)}
-                            className="text-gray-500 hover:text-rose-400 p-1 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  onClick={handleCreateTournament}
-                  disabled={isCreatingTournament || tournamentQuestions.length === 0}
-                  className="mt-6 w-full py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-xl shadow-purple-950/60 transition-all flex items-center justify-center space-x-2 disabled:opacity-40"
-                >
-                  {isCreatingTournament ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Turnir Yaradılır...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Yarışı Yarat ({tournamentQuestions.length} Sual ilə)</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
               </div>
             </div>
-          </div>
-        )}
-      </main>
+          )}
 
-      {/* Footer */}
-      <footer className="border-t border-gray-800/80 bg-[#0b0f19] py-3 px-6 text-center text-xs text-gray-500 font-mono">
-        Code Clash • 1vs1 Duels & Custom Tournament Arena
-      </footer>
+          {/* =================================================================
+              TAB 3: 🎬 VIDEO DƏRSLƏR
+          ================================================================== */}
+          {activeTab === 'lessons' && <VideoLessons user={user} />}
+
+          {/* =================================================================
+              TAB 4: 📊 CANLI ELO LİDERLİK
+          ================================================================== */}
+          {activeTab === 'leaderboard' && (
+            <LeaderboardView
+              user={user}
+              userElo={userElo}
+              onlineCount={onlineCount}
+            />
+          )}
+        </main>
+      </div>
     </div>
   );
 }

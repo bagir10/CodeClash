@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import {
-  Flame,
   Mail,
   Lock,
   User,
@@ -147,27 +146,23 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-gray-100 flex items-center justify-center p-4 relative overflow-hidden select-none font-sans">
-      {/* Ambient Glows */}
-      <div className="absolute -top-40 -left-40 w-96 h-96 bg-cyan-500/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-indigo-500/10 rounded-full blur-[120px] pointer-events-none" />
-
-      <div className="w-full max-w-md bg-[#0f172a]/90 backdrop-blur-xl border border-gray-800/80 rounded-3xl p-8 shadow-2xl relative z-10 transition-all duration-300 hover:border-cyan-500/30">
+    <div className="min-h-screen bg-[#262421] text-white flex items-center justify-center p-4 relative overflow-hidden select-none font-sans">
+      <div className="w-full max-w-md bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-8 shadow-2xl relative z-10">
         {/* Brand Header */}
-        <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-900/40 mb-4 animate-pulse">
-            <Flame className="w-8 h-8 text-white" />
+        <div className="flex flex-col items-center text-center mb-7">
+          <div className="w-14 h-14 rounded-xl bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center shadow-lg mb-4 text-3xl">
+            <span role="img" aria-label="CodeClash">⚔️</span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400">
-            CODE CLASH
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">
+            Code<span className="text-[#81b64c]">Clash</span>
           </h1>
-          <p className="text-xs text-gray-400 font-mono tracking-wider mt-1">
+          <p className="text-xs text-[#bababa] font-mono tracking-wider mt-1">
             REAL-TIME PYTHON BATTLE ARENA
           </p>
         </div>
 
         {/* Mode Switch Tabs */}
-        <div className="flex p-1 bg-[#111827] border border-gray-800 rounded-xl mb-6">
+        <div className="flex p-1 bg-[#1f1e1b] border border-[#3d3a36] rounded-xl mb-6">
           <button
             type="button"
             onClick={() => {
@@ -177,8 +172,8 @@ export default function Auth() {
             }}
             className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
               !isSignUp
-                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
-                : 'text-gray-400 hover:text-white'
+                ? 'bg-[#81b64c] text-white shadow-sm'
+                : 'text-[#bababa] hover:text-white'
             }`}
           >
             Daxil ol
@@ -192,8 +187,8 @@ export default function Auth() {
             }}
             className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
               isSignUp
-                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
-                : 'text-gray-400 hover:text-white'
+                ? 'bg-[#81b64c] text-white shadow-sm'
+                : 'text-[#bababa] hover:text-white'
             }`}
           >
             Qeydiyyat
@@ -205,10 +200,10 @@ export default function Auth() {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={googleLoading || loading}
-          className="w-full py-2.5 px-4 bg-[#111827] hover:bg-gray-800/80 border border-gray-700/80 hover:border-cyan-500/40 rounded-xl text-xs font-bold text-gray-200 transition-all flex items-center justify-center space-x-3 mb-6 shadow-sm disabled:opacity-50"
+          className="w-full py-2.5 px-4 bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] hover:border-[#81b64c]/60 rounded-xl text-xs font-bold text-white transition-all flex items-center justify-center space-x-3 mb-6 shadow-sm disabled:opacity-50"
         >
           {googleLoading ? (
-            <div className="w-4 h-4 border-2 border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-[#81b64c]/30 border-t-[#81b64c] rounded-full animate-spin" />
           ) : (
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -234,23 +229,23 @@ export default function Auth() {
 
         {/* Divider */}
         <div className="relative flex items-center justify-center mb-6">
-          <div className="border-t border-gray-800 w-full" />
-          <span className="bg-[#0f172a] px-3 text-[11px] font-mono text-gray-500 uppercase tracking-wider">
+          <div className="border-t border-[#3d3a36] w-full" />
+          <span className="bg-[#312e2b] px-3 text-[11px] font-mono text-[#bababa] uppercase tracking-wider">
             və ya e-poçt ilə
           </span>
         </div>
 
         {/* Feedback Messages */}
         {errorMsg && (
-          <div className="mb-5 p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs flex items-center space-x-2.5 animate-in fade-in">
+          <div className="mb-5 p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs flex items-center space-x-2.5">
             <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
             <span className="leading-snug">{errorMsg}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="mb-5 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs flex items-center space-x-2.5 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+          <div className="mb-5 p-3 rounded-xl bg-[#769656]/25 border border-[#81b64c]/60 text-[#95c662] text-xs flex items-center space-x-2.5">
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[#81b64c]" />
             <span className="leading-snug">{successMsg}</span>
           </div>
         )}
@@ -260,11 +255,11 @@ export default function Auth() {
           {/* Username Field (Sign Up Only) */}
           {isSignUp && (
             <div>
-              <label className="block text-[11px] font-mono text-gray-300 mb-1.5 font-medium">
+              <label className="block text-[11px] font-mono text-[#bababa] mb-1.5 font-medium">
                 İstifadəçi adı (Ləqəb):
               </label>
               <div className="relative flex items-center">
-                <User className="w-4 h-4 text-gray-500 absolute left-3.5 pointer-events-none" />
+                <User className="w-4 h-4 text-[#bababa] absolute left-3.5 pointer-events-none" />
                 <input
                   type="text"
                   required={isSignUp}
@@ -272,7 +267,7 @@ export default function Auth() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Məs: ProCoder42"
-                  className="w-full bg-[#111827] border border-gray-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 transition-colors font-mono"
+                  className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
                 />
               </div>
             </div>
@@ -280,29 +275,29 @@ export default function Auth() {
 
           {/* Email Field */}
           <div>
-            <label className="block text-[11px] font-mono text-gray-300 mb-1.5 font-medium">
+            <label className="block text-[11px] font-mono text-[#bababa] mb-1.5 font-medium">
               E-poçt ünvanı:
             </label>
             <div className="relative flex items-center">
-              <Mail className="w-4 h-4 text-gray-500 absolute left-3.5 pointer-events-none" />
+              <Mail className="w-4 h-4 text-[#bababa] absolute left-3.5 pointer-events-none" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="adiniz@example.com"
-                className="w-full bg-[#111827] border border-gray-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 transition-colors font-mono"
+                className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
               />
             </div>
           </div>
 
           {/* Password Field */}
           <div>
-            <label className="block text-[11px] font-mono text-gray-300 mb-1.5 font-medium">
+            <label className="block text-[11px] font-mono text-[#bababa] mb-1.5 font-medium">
               Şifrə:
             </label>
             <div className="relative flex items-center">
-              <Lock className="w-4 h-4 text-gray-500 absolute left-3.5 pointer-events-none" />
+              <Lock className="w-4 h-4 text-[#bababa] absolute left-3.5 pointer-events-none" />
               <input
                 type="password"
                 required
@@ -310,11 +305,11 @@ export default function Auth() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-[#111827] border border-gray-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 transition-colors font-mono"
+                className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
               />
             </div>
             {isSignUp && (
-              <span className="text-[10px] text-gray-500 font-mono mt-1 block">
+              <span className="text-[10px] text-[#bababa] font-mono mt-1 block">
                 Minimum 6 simvol tələb olunur
               </span>
             )}
@@ -324,7 +319,7 @@ export default function Auth() {
           <button
             type="submit"
             disabled={loading || googleLoading}
-            className="w-full mt-2 py-3 rounded-xl font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white shadow-lg shadow-cyan-950/60 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+            className="w-full mt-2 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
           >
             {loading ? (
               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -343,8 +338,8 @@ export default function Auth() {
         </form>
 
         {/* Footer Note */}
-        <p className="mt-6 text-center text-[11px] text-gray-500 font-mono">
-          Code Clash ilə yarışaraq Python bacarıqlarınızı inkişaf etdirin.
+        <p className="mt-6 text-center text-[11px] text-[#bababa] font-mono">
+          CodeClash ilə yarışaraq Python bacarıqlarınızı inkişaf etdirin.
         </p>
       </div>
     </div>

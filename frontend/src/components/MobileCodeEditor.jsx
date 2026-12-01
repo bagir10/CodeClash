@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import { RotateCcw, Code2 } from 'lucide-react';
 
 const SYMBOL_CHIPS = ['Tab', ':', '(', ')', '[', ']', '{', '}', '_', '"', "'", '=', '#', 'def', 'return'];
@@ -99,12 +99,12 @@ export default function MobileCodeEditor({
   const lineCount = Math.max(lines.length, 16);
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#0d1117] overflow-hidden border border-gray-800 rounded-xl shadow-inner">
+    <div className="flex flex-col h-full w-full bg-[#1f1e1b] overflow-hidden border border-[#3d3a36] rounded-xl shadow-inner">
       {/* Top Header Bar */}
-      <div className="h-9 bg-[#161b22] px-3 flex items-center justify-between border-b border-gray-800 shrink-0">
+      <div className="h-9 bg-[#312e2b] px-3 flex items-center justify-between border-b border-[#3d3a36] shrink-0">
         <div className="flex items-center space-x-2">
-          <Code2 className="w-3.5 h-3.5 text-cyan-400" />
-          <span className="text-xs font-mono text-gray-300 font-semibold">
+          <Code2 className="w-3.5 h-3.5 text-[#81b64c]" />
+          <span className="text-xs font-mono text-white font-semibold">
             solution_{activeQuestionIndex + 1}.py
           </span>
         </div>
@@ -113,16 +113,16 @@ export default function MobileCodeEditor({
           type="button"
           onClick={onReset}
           title="Başlanğıc koda geri qaytar"
-          className="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white text-[11px] font-mono transition-all active:scale-95"
+          className="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#262421] hover:bg-[#3d3a36] border border-[#3d3a36] text-[#bababa] hover:text-white text-[11px] font-mono transition-all active:scale-95"
         >
-          <RotateCcw className="w-3 h-3 text-cyan-400" />
+          <RotateCcw className="w-3 h-3 text-[#81b64c]" />
           <span>Kodu Sıfırla</span>
         </button>
       </div>
 
       {/* Mobile Symbol Helper Bar above virtual keyboard */}
-      <div className="bg-[#111827] px-2 py-1.5 border-b border-gray-800 flex items-center space-x-1.5 overflow-x-auto scrollbar-none shrink-0 select-none">
-        <span className="text-[10px] font-mono text-gray-500 uppercase px-1 shrink-0 font-bold">
+      <div className="bg-[#262421] px-2 py-1.5 border-b border-[#3d3a36] flex items-center space-x-1.5 overflow-x-auto scrollbar-none shrink-0 select-none">
+        <span className="text-[10px] font-mono text-[#bababa] uppercase px-1 shrink-0 font-bold">
           Sürətli:
         </span>
         {SYMBOL_CHIPS.map((sym) => (
@@ -130,7 +130,7 @@ export default function MobileCodeEditor({
             key={sym}
             type="button"
             onClick={() => handleInsertSymbol(sym)}
-            className="px-2.5 py-1 rounded-lg bg-gray-800/90 hover:bg-gray-700 active:bg-cyan-900 border border-gray-700 text-xs font-mono text-cyan-300 font-bold shrink-0 transition-all active:scale-95 shadow-sm"
+            className="px-2.5 py-1 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] active:bg-[#769656]/40 border border-[#3d3a36] text-xs font-mono text-[#95c662] font-bold shrink-0 transition-all active:scale-95 shadow-sm"
           >
             {sym}
           </button>
@@ -142,7 +142,7 @@ export default function MobileCodeEditor({
         {/* Line Numbers Gutter */}
         <div
           ref={gutterRef}
-          className="w-10 select-none py-3 pr-2 text-right font-mono text-xs text-gray-500 bg-[#090d14] border-r border-gray-800/80 overflow-hidden shrink-0"
+          className="w-10 select-none py-3 pr-2 text-right font-mono text-xs text-[#8a8680] bg-[#1a1916] border-r border-[#3d3a36] overflow-hidden shrink-0"
         >
           {Array.from({ length: lineCount }).map((_, i) => (
             <div key={i} className="leading-6">
@@ -163,7 +163,7 @@ export default function MobileCodeEditor({
           autoComplete="off"
           autoCorrect="off"
           placeholder="# Python 3 həllinizi buraya yazın..."
-          className="flex-1 w-full bg-[#0d1117] text-slate-100 font-mono text-xs sm:text-sm leading-6 p-3 outline-none resize-none overflow-y-auto whitespace-pre select-text focus:ring-0"
+          className="flex-1 w-full bg-[#1f1e1b] text-white font-mono text-xs sm:text-sm leading-6 p-3 outline-none resize-none overflow-y-auto whitespace-pre select-text focus:ring-0"
           style={{
             tabSize: 4,
             fontFamily: 'Consolas, Monaco, "Courier New", monospace',

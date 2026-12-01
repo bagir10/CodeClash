@@ -1,13 +1,31 @@
 @import "tailwindcss";
 
-/* You can add custom CSS below this line */
-html, body, #root {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  background-color: #090d16;
-  color: white;
-}@import "tailwindcss";
+@theme {
+  --color-chess-bg: #262421;
+  --color-chess-card: #312e2b;
+  --color-chess-sidebar: #1f1e1b;
+  --color-chess-border: #3d3a36;
+  --color-chess-green: #81b64c;
+  --color-chess-green-hover: #95c662;
+  --color-chess-green-shadow: #5d8734;
+  --color-chess-accent: #769656;
+  --color-chess-text: #ffffff;
+  --color-chess-muted: #bababa;
+}
+
+:root {
+  color-scheme: dark;
+  --chess-bg: #262421;
+  --chess-card: #312e2b;
+  --chess-sidebar: #1f1e1b;
+  --chess-border: #3d3a36;
+  --chess-green: #81b64c;
+  --chess-green-hover: #95c662;
+  --chess-green-shadow: #5d8734;
+  --chess-accent: #769656;
+  --chess-text: #ffffff;
+  --chess-muted: #bababa;
+}
 
 html,
 body,
@@ -16,13 +34,41 @@ body,
   margin: 0;
   padding: 0;
 }
+
 body {
-  background-color: #090d16;
-  color: white;
-  height: 100%;
-  margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  background-color: #262421;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
+    Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Chess.com-style dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1f1e1b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3d3a36;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #524e48;
+}
+
+/* Subtle scrollbar-none utility */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
