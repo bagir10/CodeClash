@@ -335,6 +335,234 @@ const io = new Server(server, {
 const activeRooms = new Map();
 const socketToUser = new Map();
 
+// In-memory real-time 1v1 matchmaking queues grouped by mode
+const matchmakingQueue = {
+  blitz: [],   // 3 questions / 15 min (900s)
+  classic: [], // 5 questions / 25 min (1500s)
+};
+
+function getOnlineStats() {
+  const onlineCount = io.of('/').sockets.size;
+  return {
+    onlineCount,
+    waitingBlitz: matchmakingQueue.blitz.length,
+    waitingClassic: matchmakingQueue.classic.length,
+  };
+}
+
+function broadcastOnlineStats() {
+  io.emit('online_stats', getOnlineStats());
+}
+
+function removeSocketFromQueues(socketId) {
+  let removed = false;
+  for (const mode of ['blitz', 'classic']) {
+    const before = matchmakingQueue[mode].length;
+    matchmakingQueue[mode] = matchmakingQueue[mode].filter((entry) => entry.socketId !== socketId);
+    if (matchmakingQueue[mode].length !== before) {
+      removed = true;
+    }
+  }
+  return removed;
+}
+
+function isAlreadyQueued(socketId, userId) {
+  for (const mode of ['blitz', 'classic']) {
+    for (const entry of matchmakingQueue[mode]) {
+      if (entry.socketId === socketId) return true;
+      if (userId && entry.userId === userId) return true;
+    }
+  }
+  return false;
+}
+
+function popValidMatchPair(mode) {
+  const queue = matchmakingQueue[mode];
+  if (!Array.isArray(queue) || queue.length < 2) return null;
+
+  // Prune any disconnected sockets first
+  matchmakingQueue[mode] = queue.filter((entry) => entry.socket && entry.socket.connected);
+  const activeQueue = matchmakingQueue[mode];
+  if (activeQueue.length < 2) return null;
+
+  const now = Date.now();
+
+  // Pass 1: Prioritize opponents within ±200 Elo
+  for (let i = 0; i < activeQueue.length; i++) {
+    const a = activeQueue[i];
+    for (let j = i + 1; j < activeQueue.length; j++) {
+      const b = activeQueue[j];
+      if (a.socketId === b.socketId || a.userId === b.userId) continue;
+      if (Math.abs(a.elo - b.elo) <= 200) {
+        activeQueue.splice(j, 1);
+        activeQueue.splice(i, 1);
+        return [a, b];
+      }
+    }
+  }
+
+  // Pass 2: After 10 seconds of waiting, match with any waiting opponent in that mode
+  for (let i = 0; i < activeQueue.length; i++) {
+    const a = activeQueue[i];
+    for (let j = i + 1; j < activeQueue.length; j++) {
+      const b = activeQueue[j];
+      if (a.socketId === b.socketId || a.userId === b.userId) continue;
+      const waitedMs = Math.max(now - a.joinedAt, now - b.joinedAt);
+      if (waitedMs >= 10000) {
+        activeQueue.splice(j, 1);
+        activeQueue.splice(i, 1);
+        return [a, b];
+      }
+    }
+  }
+
+  return null;
+}
+
+async function createMatchedDuelRoom(mode, playerA, playerB) {
+  await autoSeedQuestions();
+
+  const isClassic = mode === 'classic';
+  const questionCount = isClassic ? 5 : 3;
+  const durationSeconds = isClassic ? 1500 : 900;
+
+  // Anti-repeat: Exclude both players' last 25 solved/played questions
+  const excludeIds = Array.from(
+    new Set([
+      ...getRecentQuestions(playerA.userId),
+      ...getRecentQuestions(playerB.userId),
+    ])
+  );
+
+  const avgElo = Math.round((playerA.elo + playerB.elo) / 2);
+  let selectedQuestions = getQuestionsForDuel({
+    count: questionCount,
+    excludeIds,
+    playerElo: avgElo,
+  }).map(normalizeQuestion);
+
+  if (selectedQuestions.length < questionCount) {
+    selectedQuestions = cachedQuestions.slice(0, questionCount).map(normalizeQuestion);
+  }
+
+  const questionIds = selectedQuestions.map((q) => q.id);
+  addRecentQuestions(playerA.userId, questionIds);
+  addRecentQuestions(playerB.userId, questionIds);
+
+  let roomCode = generateRoomCode();
+  while (activeRooms.has(roomCode)) {
+    roomCode = generateRoomCode();
+  }
+
+  const participantsMap = new Map();
+  participantsMap.set(playerA.userId, {
+    userId: playerA.userId,
+    username: playerA.username,
+    elo: playerA.elo,
+    solvedQuestionIds: [],
+    submittedCodes: {},
+    totalTimeMs: 0,
+    disqualified: false,
+    joinedAt: new Date().toISOString(),
+  });
+  participantsMap.set(playerB.userId, {
+    userId: playerB.userId,
+    username: playerB.username,
+    elo: playerB.elo,
+    solvedQuestionIds: [],
+    submittedCodes: {},
+    totalTimeMs: 0,
+    disqualified: false,
+    joinedAt: new Date().toISOString(),
+  });
+
+  const newRoom = {
+    id: crypto.randomUUID(),
+    room_code: roomCode,
+    mode: '1v1',
+    status: 'active',
+    max_players: 2,
+    duration_seconds: durationSeconds,
+    remainingSeconds: durationSeconds,
+    creator_id: playerA.userId,
+    question_ids: questionIds,
+    questions: selectedQuestions,
+    participants: participantsMap,
+    timerInterval: null,
+    started_at: new Date().toISOString(),
+    ended_at: null,
+  };
+
+  activeRooms.set(roomCode, newRoom);
+
+  try {
+    await supabaseAdmin.from('rooms').insert({
+      room_code: roomCode,
+      title: isClassic ? 'Online Klassik 1v1' : 'Online Blitz 1v1',
+      mode: 'duel',
+      status: 'active',
+      max_players: 2,
+      duration_seconds: durationSeconds,
+    });
+  } catch {
+    // Non-blocking persistence
+  }
+
+  const sanitizedQuestions = selectedQuestions.map(sanitizeQuestionForClient);
+
+  // Join both sockets to the room and notify simultaneously
+  playerA.socket.join(roomCode);
+  playerB.socket.join(roomCode);
+
+  playerA.socket.emit('match_found', {
+    roomId: roomCode,
+    roomCode,
+    mode,
+    questions: sanitizedQuestions,
+    opponent: {
+      userId: playerB.userId,
+      username: playerB.username,
+      elo: playerB.elo,
+    },
+  });
+
+  playerB.socket.emit('match_found', {
+    roomId: roomCode,
+    roomCode,
+    mode,
+    questions: sanitizedQuestions,
+    opponent: {
+      userId: playerA.userId,
+      username: playerA.username,
+      elo: playerA.elo,
+    },
+  });
+
+  startMatchCountdown(roomCode);
+  broadcastOnlineStats();
+
+  console.log(
+    `[MATCHMAKING] Paired ${playerA.username} (${playerA.elo}) vs ${playerB.username} (${playerB.elo}) -> Room [${roomCode}] (${mode})`
+  );
+}
+
+function tryMatchMode(mode) {
+  let pair = popValidMatchPair(mode);
+  while (pair) {
+    const [playerA, playerB] = pair;
+    createMatchedDuelRoom(mode, playerA, playerB).catch((err) => {
+      console.error('[MATCHMAKING] Failed creating matched room:', err);
+    });
+    pair = popValidMatchPair(mode);
+  }
+}
+
+// Periodic 1s sweep so waiting players past 10s match even if no new join event fires
+setInterval(() => {
+  if (matchmakingQueue.blitz.length >= 2) tryMatchMode('blitz');
+  if (matchmakingQueue.classic.length >= 2) tryMatchMode('classic');
+}, 1000);
+
 // =============================================================================
 // 3. REST API ENDPOINTS
 // =============================================================================
@@ -354,6 +582,7 @@ app.get('/health', (req, res) => {
     activeRooms: activeRooms.size,
     cachedQuestions: cachedQuestions.length,
     executionQueue: getExecutionQueueStats(),
+    ...getOnlineStats(),
     timestamp: new Date().toISOString(),
   });
 });
@@ -709,6 +938,67 @@ function launchMatch(roomCode) {
 // =============================================================================
 
 io.on('connection', (socket) => {
+  // Broadcast live online & matchmaking stats on connect
+  broadcastOnlineStats();
+
+  // join_matchmaking ({ mode, user })
+  socket.on('join_matchmaking', ({ mode, user } = {}, callback) => {
+    try {
+      const cleanMode = mode === 'classic' ? 'classic' : 'blitz';
+      const userId = user?.id || socket.id;
+      const username = user?.username || `Oyunçu_${Math.floor(100 + Math.random() * 900)}`;
+
+      if (typeof user?.elo === 'number' && !userEloRatings.has(userId)) {
+        userEloRatings.set(userId, user.elo);
+      }
+      const elo = getUserElo(userId);
+
+      // Prevent duplicate queue entries from same socket or same authenticated user
+      if (isAlreadyQueued(socket.id, userId)) {
+        if (typeof callback === 'function') {
+          callback({
+            success: false,
+            error: 'Siz artıq rəqib axtarışı növbəsindəsiniz (eyni hesabla iki dəfə qoşulmaq olmaz).',
+          });
+        }
+        return;
+      }
+
+      matchmakingQueue[cleanMode].push({
+        socketId: socket.id,
+        socket,
+        userId,
+        username,
+        elo,
+        joinedAt: Date.now(),
+      });
+
+      broadcastOnlineStats();
+
+      if (typeof callback === 'function') {
+        callback({ success: true, mode: cleanMode, elo });
+      }
+
+      tryMatchMode(cleanMode);
+    } catch (err) {
+      console.error('[MATCHMAKING] Error in join_matchmaking:', err);
+      if (typeof callback === 'function') {
+        callback({ success: false, error: 'Axtarışa qoşularkən xəta baş verdi.' });
+      }
+    }
+  });
+
+  // cancel_matchmaking
+  socket.on('cancel_matchmaking', (callback) => {
+    const removed = removeSocketFromQueues(socket.id);
+    if (removed) {
+      broadcastOnlineStats();
+    }
+    if (typeof callback === 'function') {
+      callback({ success: true });
+    }
+  });
+
   // join_room ({ roomCode, userId, username })
   socket.on('join_room', async ({ roomCode, userId, username }, callback) => {
     try {
@@ -988,7 +1278,7 @@ io.on('connection', (socket) => {
 
       // 3. If 1v1 mode and match is active, conclude the match with the other player as winner
       if (room.mode === '1v1' && room.status === 'active') {
-        const remainingPlayers = participantsList.filter(
+        const remainingPlayers = Array.from(room.participants.values()).filter(
           (p) => !p.disqualified && p.userId !== userId
         );
         const winner = remainingPlayers[0] || null;
@@ -1006,6 +1296,9 @@ io.on('connection', (socket) => {
 
   // disconnect
   socket.on('disconnect', () => {
+    // Ensure disconnected socket never leaves ghost entry in matchmakingQueue
+    removeSocketFromQueues(socket.id);
+
     const userMeta = socketToUser.get(socket.id);
     if (userMeta && userMeta.roomCode) {
       const room = activeRooms.get(userMeta.roomCode);
@@ -1021,6 +1314,7 @@ io.on('connection', (socket) => {
       }
     }
     socketToUser.delete(socket.id);
+    broadcastOnlineStats();
   });
 });
 

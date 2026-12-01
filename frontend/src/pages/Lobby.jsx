@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import { supabase } from '../supabaseClient';
+import soundManager from '../utils/soundManager';
 import AppSidebar from '../components/AppSidebar';
 import VideoLessons from '../components/VideoLessons';
 import LeaderboardView from '../components/LeaderboardView';
@@ -20,6 +22,9 @@ import {
   Users,
   PlayCircle,
   BarChart3,
+  Globe,
+  Play,
+  X,
 } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -73,7 +78,13 @@ export default function Lobby() {
     }
   });
 
-  const [onlineCount, setOnlineCount] = useState(1);
+  const [onlineStats, setOnlineStats] = useState({
+    onlineCount: 1,
+    waitingBlitz: 0,
+    waitingClassic: 0,
+  });
+
+  const onlineCount = onlineStats.onlineCount;
 
   useEffect(() => {
     let mounted = true;
@@ -84,8 +95,20 @@ export default function Lobby() {
         const res = await fetch(`${API_URL}/health`);
         const data = await res.json();
         if (mounted && data) {
-          const activeRooms = Number(data.activeRooms) || 0;
-          setOnlineCount(Math.max(1, activeRooms * 2 + 1));
+          setOnlineStats((prev) => ({
+            onlineCount:
+              typeof data.onlineCount === 'number'
+                ? Math.max(1, data.onlineCount)
+                : Math.max(prev.onlineCount, (Number(data.activeRooms) || 0) * 2 + 1),
+            waitingBlitz:
+              typeof data.waitingBlitz === 'number'
+                ? data.waitingBlitz
+                : prev.waitingBlitz,
+            waitingClassic:
+              typeof data.waitingClassic === 'number'
+                ? data.waitingClassic
+                : prev.waitingClassic,
+          }));
         }
       } catch {
         // Silent fallback
@@ -123,8 +146,107 @@ export default function Lobby() {
     };
   }, [user?.id]);
 
+  // ---------------------------------------------------------------------------
+  // 2. ONLINE 1v1 RANDOM MATCHMAKING (SOCKET.IO)
+  // ---------------------------------------------------------------------------
+  const socketRef = useRef(null);
+  const [matchmakingMode, setMatchmakingMode] = useState('blitz'); // 'blitz' | 'classic'
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchSeconds, setSearchSeconds] = useState(0);
+  const [searchError, setSearchError] = useState('');
+  const [matchedInfo, setMatchedInfo] = useState(null);
+
+  useEffect(() => {
+    const socket = io(API_URL, {
+      transports: ['websocket', 'polling'],
+      reconnectionAttempts: 5,
+    });
+    socketRef.current = socket;
+
+    socket.on('online_stats', (stats) => {
+      if (stats && typeof stats === 'object') {
+        setOnlineStats({
+          onlineCount: Math.max(1, Number(stats.onlineCount) || 1),
+          waitingBlitz: Number(stats.waitingBlitz) || 0,
+          waitingClassic: Number(stats.waitingClassic) || 0,
+        });
+      }
+    });
+
+    socket.on('match_found', (data) => {
+      setIsSearching(false);
+      setSearchSeconds(0);
+      setSearchError('');
+      setMatchedInfo(data);
+      soundManager.playMatchFound();
+
+      const targetRoom = data?.roomId || data?.roomCode;
+      if (targetRoom) {
+        setTimeout(() => {
+          navigate(`/room/${targetRoom}`);
+        }, 450);
+      }
+    });
+
+    return () => {
+      socket.emit('cancel_matchmaking');
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!isSearching) return;
+    const timer = setInterval(() => {
+      setSearchSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isSearching]);
+
+  const formatSearchTimer = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const handleStartMatchmaking = () => {
+    setSearchError('');
+    if (!socketRef.current || !socketRef.current.connected) {
+      setSearchError('Serverlə bağlantı qurulur, zəhmət olmasa bir neçə saniyə gözləyin.');
+      return;
+    }
+
+    socketRef.current.emit(
+      'join_matchmaking',
+      {
+        mode: matchmakingMode,
+        user: {
+          id: user.id,
+          username: user.username,
+          elo: userElo,
+        },
+      },
+      (ack) => {
+        if (ack?.success) {
+          setIsSearching(true);
+          setSearchSeconds(0);
+        } else {
+          setSearchError(ack?.error || 'Rəqib axtarışına qoşulmaq mümkün olmadı.');
+        }
+      }
+    );
+  };
+
+  const handleCancelMatchmaking = () => {
+    socketRef.current?.emit('cancel_matchmaking');
+    setIsSearching(false);
+    setSearchSeconds(0);
+    setSearchError('');
+  };
+
   const handleLogout = async () => {
     try {
+      socketRef.current?.emit('cancel_matchmaking');
       await supabase.auth.signOut();
       sessionStorage.removeItem('codeclash_user');
       localStorage.removeItem('codeclash_user');
@@ -134,7 +256,7 @@ export default function Lobby() {
   };
 
   // ---------------------------------------------------------------------------
-  // 2. 1v1 DUEL STATE
+  // 3. PRIVATE FRIEND DUEL ROOM STATE
   // ---------------------------------------------------------------------------
   const [isCreating1v1, setIsCreating1v1] = useState(false);
   const [duelLength, setDuelLength] = useState('blitz'); // 'blitz' (3Q / 15m) or 'classic' (5Q / 25m)
@@ -374,156 +496,277 @@ export default function Lobby() {
 
               {/* 2-Column Main Action Area (Chess.com Play Grid) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* LEFT 7 COLS: PLAY 1v1 ONLINE CARD */}
-                <div className="lg:col-span-7 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 flex flex-col justify-between shadow-lg">
+                {/* LEFT 7 COLS: PRIMARY CARD — 🌐 ONLINE 1v1 (RƏQİB TAP) */}
+                <div className="lg:col-span-7 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 flex flex-col justify-between shadow-lg relative overflow-hidden">
                   <div>
-                    <div className="flex items-center justify-between mb-4">
+                    {/* Card Header & Live Waiting Badge */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                       <div className="flex items-center space-x-3">
                         <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c]">
-                          <Swords className="w-6 h-6" />
+                          <Globe className="w-6 h-6" />
                         </div>
                         <div>
                           <h2 className="text-lg font-extrabold text-white">
-                            1v1 Duel Başlat
+                            🌐 Online 1v1 (Rəqib Tap)
                           </h2>
                           <span className="text-xs text-[#bababa]">
-                            Elo reytinqinə uyğun suallar seçilir
+                            Avtomatik Elo uyğunlaşması • Anti-Təkrar
                           </span>
                         </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded bg-[#769656]/25 border border-[#769656]/50 text-[#95c662] font-mono text-[11px] font-bold">
-                        {duelLength === 'classic' ? '25 DƏQ • 5 SUAL' : '15 DƏQ • 3 SUAL'}
-                      </span>
-                    </div>
 
-                    {/* Chess.com Time Control Cards: Blitz vs Classic */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
-                      <button
-                        type="button"
-                        onClick={() => setDuelLength('blitz')}
-                        className={`p-4 rounded-xl border-2 text-left transition-all ${
-                          duelLength === 'blitz'
-                            ? 'bg-[#262421] border-[#81b64c] shadow-md'
-                            : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-sm font-extrabold text-white">
-                            ⚡ Blitz Duel
-                          </span>
-                          {duelLength === 'blitz' && (
-                            <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
-                          )}
-                        </div>
-                        <p className="text-xs font-mono font-bold text-[#95c662]">
-                          3 Sual • 15 Dəqiqə
-                        </p>
-                        <p className="text-[11px] text-[#bababa] mt-1">
-                          Sürətli alqoritm qarşılaşması
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDuelLength('classic')}
-                        className={`p-4 rounded-xl border-2 text-left transition-all ${
-                          duelLength === 'classic'
-                            ? 'bg-[#262421] border-[#81b64c] shadow-md'
-                            : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-sm font-extrabold text-white">
-                            🏆 Klassik Duel
-                          </span>
-                          {duelLength === 'classic' && (
-                            <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
-                          )}
-                        </div>
-                        <p className="text-xs font-mono font-bold text-[#95c662]">
-                          5 Sual • 25 Dəqiqə
-                        </p>
-                        <p className="text-[11px] text-[#bababa] mt-1">
-                          Dərin kodlaşdırma və strategiya
-                        </p>
-                      </button>
-                    </div>
-
-                    {/* Summary Table */}
-                    <div className="mt-4 bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 space-y-1.5 text-xs font-mono">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#bababa]">Oyunçu sayı:</span>
-                        <span className="font-bold text-white">2 Oyunçu (1vs1)</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#bababa]">Anti-Təkrar Sistemi:</span>
-                        <span className="font-bold text-[#81b64c]">Aktiv ✓</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#bababa]">Müddət:</span>
-                        <span className="font-bold text-white">
-                          {duelLength === 'classic' ? '25 Dəqiqə (1500s)' : '15 Dəqiqə (900s)'}
+                      <div className="flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-[#262421] border border-[#3d3a36] text-[11px] font-mono">
+                        <span className="w-2 h-2 rounded-full bg-[#81b64c] animate-pulse" />
+                        <span className="text-white font-bold">{onlineStats.onlineCount} Onlayn</span>
+                        <span className="text-[#3d3a36]">•</span>
+                        <span className="text-[#95c662] font-bold">
+                          {onlineStats.waitingBlitz + onlineStats.waitingClassic} Gözləyir
                         </span>
                       </div>
                     </div>
+
+                    {/* Matched Transition Flash */}
+                    {matchedInfo && (
+                      <div className="my-6 p-6 rounded-xl bg-[#262421] border-2 border-[#81b64c] text-center space-y-2 shadow-xl">
+                        <span className="inline-block px-3 py-1 rounded-full bg-[#769656]/25 text-[#95c662] text-xs font-mono font-bold">
+                          ⚔️ RƏQİB TAPILDI!
+                        </span>
+                        <h3 className="text-xl font-extrabold text-white">
+                          {matchedInfo.opponent?.username || 'Rəqib'} ({matchedInfo.opponent?.elo || 1200} Elo)
+                        </h3>
+                        <p className="text-xs text-[#bababa] font-mono">
+                          Arena açılır...
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Active Matchmaking Search Overlay / Panel */}
+                    {isSearching && !matchedInfo ? (
+                      <div className="my-4 p-6 rounded-xl bg-[#262421] border-2 border-[#81b64c]/70 text-center space-y-4 shadow-inner">
+                        <div className="w-16 h-16 rounded-full bg-[#312e2b] border-2 border-[#81b64c] mx-auto flex items-center justify-center relative">
+                          <span className="absolute inset-0 rounded-full border-2 border-[#81b64c] animate-ping opacity-40" />
+                          <Swords className="w-7 h-7 text-[#81b64c]" />
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="text-lg font-extrabold text-white font-mono">
+                            Rəqib axtarılır... {formatSearchTimer(searchSeconds)}
+                          </p>
+                          <p className="text-xs text-[#bababa]">
+                            Rejim:{' '}
+                            <strong className="text-[#95c662]">
+                              {matchmakingMode === 'classic'
+                                ? '♟️ Klassik (5 Sual · 25 Dəq)'
+                                : '⚡ Blitz (3 Sual · 15 Dəq)'}
+                            </strong>
+                          </p>
+                        </div>
+
+                        <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-lg bg-[#1f1e1b] border border-[#3d3a36] text-xs font-mono">
+                          <span className="text-[#bababa]">Sizin Elo:</span>
+                          <strong className="text-[#95c662]">{userElo}</strong>
+                          <span className="text-[#3d3a36]">•</span>
+                          <span className="text-[#bababa]">
+                            {searchSeconds >= 10
+                              ? 'Bütün Elo aralığı axtarılır'
+                              : `±200 Elo prioriteti (${10 - searchSeconds}s)`}
+                          </span>
+                        </div>
+
+                        <div>
+                          <button
+                            type="button"
+                            onClick={handleCancelMatchmaking}
+                            className="px-6 py-2.5 rounded-xl bg-[#312e2b] hover:bg-rose-950/70 border border-[#3d3a36] hover:border-rose-500/60 text-white hover:text-rose-200 font-bold text-xs uppercase tracking-wider transition-all inline-flex items-center space-x-1.5"
+                          >
+                            <X className="w-4 h-4 text-rose-400" />
+                            <span>✕ Ləğv et</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      !matchedInfo && (
+                        <>
+                          {/* Mode Toggle Pills: Blitz vs Classic */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+                            <button
+                              type="button"
+                              onClick={() => setMatchmakingMode('blitz')}
+                              className={`p-4 rounded-xl border-2 text-left transition-all ${
+                                matchmakingMode === 'blitz'
+                                  ? 'bg-[#262421] border-[#81b64c] shadow-md'
+                                  : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-1.5">
+                                <span className="text-sm font-extrabold text-white">
+                                  ⚡ Blitz (3 Sual · 15 Dəq)
+                                </span>
+                                {matchmakingMode === 'blitz' && (
+                                  <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] font-mono">
+                                <span className="text-[#95c662] font-bold">Sürətli Duel</span>
+                                <span className="text-[#bababa]">
+                                  {onlineStats.waitingBlitz} növbədə
+                                </span>
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setMatchmakingMode('classic')}
+                              className={`p-4 rounded-xl border-2 text-left transition-all ${
+                                matchmakingMode === 'classic'
+                                  ? 'bg-[#262421] border-[#81b64c] shadow-md'
+                                  : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-1.5">
+                                <span className="text-sm font-extrabold text-white">
+                                  ♟️ Klassik (5 Sual · 25 Dəq)
+                                </span>
+                                {matchmakingMode === 'classic' && (
+                                  <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] font-mono">
+                                <span className="text-[#95c662] font-bold">Tam Strategiya</span>
+                                <span className="text-[#bababa]">
+                                  {onlineStats.waitingClassic} növbədə
+                                </span>
+                              </div>
+                            </button>
+                          </div>
+
+                          {/* Matchmaking Rules Summary */}
+                          <div className="mt-4 bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 space-y-1.5 text-xs font-mono">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[#bababa]">Elo uyğunlaşması:</span>
+                              <span className="font-bold text-white">±200 Elo (ilk 10 saniyə)</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[#bababa]">Anti-Təkrar Sistemi:</span>
+                              <span className="font-bold text-[#81b64c]">Son 25 sual istisna edilir ✓</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[#bababa]">Sizin Reytinq:</span>
+                              <span className="font-bold text-[#95c662]">{userElo} Elo</span>
+                            </div>
+                          </div>
+                        </>
+                      )
+                    )}
+
+                    {searchError && (
+                      <div className="mt-3 p-2.5 rounded-lg bg-rose-950/60 border border-rose-500/50 text-rose-300 text-xs font-mono">
+                        {searchError}
+                      </div>
+                    )}
                   </div>
 
-                  {/* Signature Chess.com 3D Green Play Button */}
-                  <button
-                    type="button"
-                    onClick={handleCreate1v1Room}
-                    disabled={isCreating1v1}
-                    className="mt-6 w-full py-3.5 px-6 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
-                  >
-                    {isCreating1v1 ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        <span>Otaq Yaradılır...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>⚔️ 1vs1 Otaq Yarat</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
+                  {/* Prominent Green PLAY Button */}
+                  {!isSearching && !matchedInfo && (
+                    <button
+                      type="button"
+                      onClick={handleStartMatchmaking}
+                      className="mt-6 w-full py-4 px-6 rounded-xl font-extrabold text-base uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2.5"
+                    >
+                      <Play className="w-5 h-5 fill-current" />
+                      <span>▶ PLAY — RƏQİB TAP</span>
+                    </button>
+                  )}
                 </div>
 
-                {/* RIGHT 5 COLS: JOIN BY CODE + QUICK CARDS */}
+                {/* RIGHT 5 COLS: SECONDARY CARD — 🤝 DOSTLA DUEL (ÖZƏL OTAQ) + QUICK LINKS */}
                 <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
-                  {/* Join by Room Code */}
-                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 shadow-lg">
-                    <div className="flex items-center space-x-3 mb-3">
+                  {/* 🤝 Dostla Duel (Özəl Otaq) */}
+                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 shadow-lg space-y-4">
+                    <div className="flex items-center space-x-3">
                       <div className="w-10 h-10 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c]">
-                        <KeyRound className="w-5 h-5" />
+                        <Users className="w-5 h-5" />
                       </div>
                       <div>
                         <h3 className="text-base font-extrabold text-white">
-                          Kodla Otağa Gir
+                          🤝 Dostla Duel (Özəl Otaq)
                         </h3>
                         <span className="text-xs text-[#bababa]">
-                          1v1 və ya Turnirə dərhal qoşul
+                          Otaq yarat və ya 6 simvollu kodla qoşul
                         </span>
                       </div>
                     </div>
 
-                    <form onSubmit={handleJoinByCode} className="mt-4 space-y-3">
-                      <input
-                        type="text"
-                        maxLength={6}
-                        value={joinCode}
-                        onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                        placeholder="MƏS: 8X4K9L"
-                        className="w-full bg-[#262421] border border-[#3d3a36] rounded-lg px-4 py-3 text-center text-lg tracking-[0.25em] font-mono font-extrabold text-[#95c662] uppercase placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c]"
-                      />
+                    {/* Private Room Format Pills + Create Button */}
+                    <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-3 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDuelLength('blitz')}
+                          className={`py-1.5 px-2 rounded-md text-[11px] font-mono font-bold border transition-all ${
+                            duelLength === 'blitz'
+                              ? 'bg-[#312e2b] border-[#81b64c] text-[#95c662]'
+                              : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
+                          }`}
+                        >
+                          ⚡ Blitz (3Q · 15m)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDuelLength('classic')}
+                          className={`py-1.5 px-2 rounded-md text-[11px] font-mono font-bold border transition-all ${
+                            duelLength === 'classic'
+                              ? 'bg-[#312e2b] border-[#81b64c] text-[#95c662]'
+                              : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
+                          }`}
+                        >
+                          ♟️ Klassik (5Q · 25m)
+                        </button>
+                      </div>
+
                       <button
-                        type="submit"
-                        disabled={joinCode.trim().length !== 6}
-                        className="w-full py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                        type="button"
+                        onClick={handleCreate1v1Room}
+                        disabled={isCreating1v1}
+                        className="w-full py-2.5 px-4 rounded-lg font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[2px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
                       >
-                        <span>Otağa Daxil Ol</span>
-                        <ArrowRight className="w-4 h-4" />
+                        {isCreating1v1 ? (
+                          <>
+                            <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            <span>Otaq Yaradılır...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Swords className="w-4 h-4" />
+                            <span>Otaq Yarat</span>
+                          </>
+                        )}
                       </button>
+                    </div>
+
+                    {/* Join by 6-char Room Code */}
+                    <form onSubmit={handleJoinByCode} className="space-y-2 pt-1 border-t border-[#3d3a36]">
+                      <label className="text-[11px] font-mono text-[#bababa] font-semibold flex items-center space-x-1.5">
+                        <KeyRound className="w-3.5 h-3.5 text-[#81b64c]" />
+                        <span>Otaq Kodu ilə Qoşul:</span>
+                      </label>
+                      <div className="flex items-center space-x-2">
+                        <input
+                          type="text"
+                          maxLength={6}
+                          value={joinCode}
+                          onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                          placeholder="8X4K9L"
+                          className="flex-1 bg-[#262421] border border-[#3d3a36] rounded-lg px-3 py-2.5 text-center text-sm tracking-[0.2em] font-mono font-extrabold text-[#95c662] uppercase placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={joinCode.trim().length !== 6}
+                          className="px-4 py-2.5 rounded-lg font-extrabold text-xs uppercase tracking-wider bg-[#262421] hover:bg-[#3d3a36] border border-[#3d3a36] hover:border-[#81b64c] text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          Qoşul
+                        </button>
+                      </div>
                     </form>
                   </div>
 

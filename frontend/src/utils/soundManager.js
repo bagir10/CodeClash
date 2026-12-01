@@ -59,6 +59,14 @@ class SoundManager {
   }
 
   /**
+   * Play Match Found: Crisp 2-tone Chess.com-style game start chime
+   */
+  playMatchFound() {
+    this._playTone(587.33, 0.12, 'triangle', 0.16, 0);     // D5
+    this._playTone(880.00, 0.28, 'triangle', 0.20, 0.1);   // A5
+  }
+
+  /**
    * Play Test Passed: Upbeat 2-tone chime
    */
   playTestPassed() {
