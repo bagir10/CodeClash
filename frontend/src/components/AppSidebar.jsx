@@ -1,11 +1,16 @@
 import React from 'react';
-import { LogOut, Shield } from 'lucide-react';
+import { LogOut, Shield, Flame } from 'lucide-react';
 
 const NAV_ITEMS = [
   {
     id: 'duel',
     emoji: '⚔️',
     label: '1v1 Online',
+  },
+  {
+    id: 'practice',
+    emoji: '🧩',
+    label: 'Məşq',
   },
   {
     id: 'tournament',
@@ -29,7 +34,9 @@ export default function AppSidebar({
   onSelectTab,
   user,
   userElo = 1200,
+  streakCount = 0,
   onlineCount = 0,
+  onOpenMyProfile,
   onLogout,
 }) {
   const initial = user?.username ? user.username.charAt(0).toUpperCase() : 'O';
@@ -102,7 +109,12 @@ export default function AppSidebar({
 
         {/* Bottom User Profile Card & Google/Supabase Logout */}
         <div className="p-3 border-t border-[#3d3a36] bg-[#1a1916] space-y-2.5">
-          <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-3 flex items-center space-x-2.5">
+          <button
+            type="button"
+            onClick={onOpenMyProfile}
+            className="w-full text-left bg-[#262421] hover:bg-[#312e2b] border border-[#3d3a36] hover:border-[#81b64c]/60 rounded-lg p-3 flex items-center space-x-2.5 transition-colors"
+            title="Profil və Matç Tarixçəsi"
+          >
             <div className="w-9 h-9 rounded-md bg-[#312e2b] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] font-extrabold text-sm shrink-0">
               {initial}
             </div>
@@ -116,13 +128,15 @@ export default function AppSidebar({
                   <span>{userElo}</span>
                 </span>
               </div>
-              {user?.email && (
-                <p className="text-[10px] text-[#bababa] truncate mt-0.5 font-mono">
-                  {user.email}
-                </p>
-              )}
+              <div className="flex items-center justify-between gap-1 mt-1">
+                <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold">
+                  <Flame className="w-2.5 h-2.5 text-amber-400" />
+                  <span>{streakCount} gün</span>
+                </span>
+                <span className="text-[10px] text-[#bababa] font-mono">Profil →</span>
+              </div>
             </div>
-          </div>
+          </button>
 
           <button
             type="button"
@@ -153,14 +167,21 @@ export default function AppSidebar({
         </button>
 
         <div className="flex items-center space-x-2">
-          <div className="flex items-center space-x-1.5 bg-[#262421] border border-[#3d3a36] px-2.5 py-1 rounded-md">
-            <span className="text-xs font-bold text-white max-w-[90px] truncate">
+          <button
+            type="button"
+            onClick={onOpenMyProfile}
+            className="flex items-center space-x-1.5 bg-[#262421] border border-[#3d3a36] px-2.5 py-1 rounded-md"
+          >
+            <span className="text-[10px] font-mono font-bold text-amber-300">
+              🔥{streakCount}
+            </span>
+            <span className="text-xs font-bold text-white max-w-[75px] truncate">
               {user?.username || 'Oyunçu'}
             </span>
             <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#769656]/25 text-[#95c662]">
               {userElo}
             </span>
-          </div>
+          </button>
           <button
             type="button"
             onClick={onLogout}

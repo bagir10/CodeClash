@@ -76,11 +76,11 @@ function normalizeQuestion(q) {
 
   const rawVisible = Array.isArray(q.visible_tests) && q.visible_tests.length > 0
     ? q.visible_tests
-    : (testCases.filter((t) => !t.isHidden).length > 0 ? testCases.filter((t) => !t.isHidden) : testCases.slice(0, 2));
+    : (testCases.filter((t) => !t.isHidden).length > 0 ? testCases.filter((t) => !t.isHidden) : (testCases.length > 0 ? testCases.slice(0, 2) : (bankQ?.visible_tests || [])));
 
   const rawHidden = Array.isArray(q.hidden_tests) && q.hidden_tests.length > 0
     ? q.hidden_tests
-    : (testCases.filter((t) => t.isHidden).length > 0 ? testCases.filter((t) => t.isHidden) : testCases.slice(2));
+    : (testCases.filter((t) => t.isHidden).length > 0 ? testCases.filter((t) => t.isHidden) : (testCases.length > 2 ? testCases.slice(2) : (bankQ?.hidden_tests || [])));
 
   const visible = rawVisible.map((t, idx) => ({
     input: t.input,
@@ -102,8 +102,8 @@ function normalizeQuestion(q) {
     ...q,
     id: q.id || (bankQ ? bankQ.id : `q-${Math.random().toString(36).slice(2, 9)}`),
     title: q.title || 'Sual',
-    difficulty: q.difficulty || 'medium',
-    topic: q.topic || 'General',
+    difficulty: q.difficulty || bankQ?.difficulty || 'medium',
+    topic: q.topic && q.topic !== 'General' ? q.topic : (bankQ?.topic || 'General'),
     problem_statement: q.problem_statement || '',
     starter_code: starter,
     base_code: starter,
@@ -136,9 +136,42 @@ function sanitizeQuestionForClient(q) {
 
 let cachedQuestions = QUESTION_BANK.map(normalizeQuestion);
 
-// In-memory anti-repeat question history & Elo ratings
+// In-memory anti-repeat question history, Elo ratings & recent match history
 const recentQuestionsByUser = new Map(); // userId -> string[] (up to 25 recent question IDs)
 const userEloRatings = new Map(); // userId -> number (default 1200)
+const matchHistoryByUser = new Map(); // userId -> Array<{ id, opponentName, opponentElo, result, eloDelta, eloAfter, mode, playedAt }>
+const socketLastReactionAt = new Map(); // socket.id -> timestamp (2s cooldown)
+
+const BOT_PROFILES = {
+  easy: {
+    userId: 'bot-easy',
+    username: 'Asan Bot',
+    elo: 800,
+    minSec: 65,
+    maxSec: 90,
+  },
+  medium: {
+    userId: 'bot-medium',
+    username: 'Orta Bot',
+    elo: 1250,
+    minSec: 35,
+    maxSec: 55,
+  },
+  hard: {
+    userId: 'bot-hard',
+    username: 'Çətin Bot',
+    elo: 1700,
+    minSec: 18,
+    maxSec: 30,
+  },
+};
+
+function recordUserMatchHistory(userId, entry) {
+  if (!userId || String(userId).startsWith('bot-')) return;
+  const list = matchHistoryByUser.get(userId) || [];
+  list.unshift(entry);
+  matchHistoryByUser.set(userId, list.slice(0, 25));
+}
 
 function getRecentQuestions(userId) {
   return recentQuestionsByUser.get(userId) || [];
@@ -609,13 +642,116 @@ app.get('/api/questions', async (req, res) => {
 });
 
 /**
+ * GET /api/players/:userId/profile
+ * Returns Elo, win/loss stats, and recent match history for Player Profile Modal
+ */
+app.get('/api/players/:userId/profile', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const elo = getUserElo(userId);
+    let recentMatches = matchHistoryByUser.get(userId) || [];
+    let wins = recentMatches.filter((m) => m.result === 'win').length;
+    let losses = recentMatches.filter((m) => m.result === 'loss').length;
+    let username = null;
+
+    // Try reading Supabase profile stats if available
+    try {
+      const { data: profile } = await supabaseAdmin
+        .from('profiles')
+        .select('username, total_wins')
+        .eq('id', userId)
+        .single();
+
+      if (profile) {
+        username = profile.username || username;
+        if (typeof profile.total_wins === 'number' && profile.total_wins > wins) {
+          wins = profile.total_wins;
+        }
+      }
+    } catch {
+      // Optional Supabase profile lookup
+    }
+
+    // Try querying Supabase matches table if it exists and memory history is empty
+    if (recentMatches.length === 0) {
+      try {
+        const { data: dbMatches } = await supabaseAdmin
+          .from('matches')
+          .select('*')
+          .or(`player1_id.eq.${userId},player2_id.eq.${userId}`)
+          .order('created_at', { ascending: false })
+          .limit(15);
+
+        if (Array.isArray(dbMatches) && dbMatches.length > 0) {
+          recentMatches = dbMatches.map((m) => {
+            const isP1 = m.player1_id === userId;
+            const won = m.winner_id === userId;
+            return {
+              id: m.id,
+              opponentName: (isP1 ? m.player2_name : m.player1_name) || 'Rəqib',
+              result: won ? 'win' : 'loss',
+              eloDelta: Number(isP1 ? m.player1_elo_delta : m.player2_elo_delta) || 0,
+              eloAfter: Number(isP1 ? m.player1_elo_after : m.player2_elo_after) || elo,
+              mode: m.mode || '1v1',
+              playedAt: m.created_at || new Date().toISOString(),
+            };
+          });
+          wins = Math.max(wins, recentMatches.filter((m) => m.result === 'win').length);
+          losses = Math.max(losses, recentMatches.filter((m) => m.result === 'loss').length);
+        }
+      } catch {
+        // Optional matches table may not exist in Supabase schema
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      profile: {
+        userId,
+        username,
+        elo,
+        wins,
+        losses,
+        recentMatches,
+      },
+    });
+  } catch (err) {
+    return res.status(200).json({
+      success: true,
+      profile: {
+        userId: req.params.userId,
+        elo: getUserElo(req.params.userId),
+        wins: 0,
+        losses: 0,
+        recentMatches: [],
+      },
+    });
+  }
+});
+
+/**
  * POST /api/rooms
  */
 app.post('/api/rooms', async (req, res) => {
   try {
-    const { mode, duration_minutes, customQuestions, creator_id, matchLength } = req.body;
+    const {
+      mode,
+      duration_minutes,
+      customQuestions,
+      creator_id,
+      matchLength,
+      questionId,
+      questionTitle,
+      botDifficulty,
+    } = req.body;
+
     const isTournament = mode === 'tournament';
-    const roomCode = generateRoomCode();
+    const isPractice = mode === 'practice';
+    const isBot = mode === 'bot';
+    let roomCode = generateRoomCode();
+    while (activeRooms.has(roomCode)) {
+      roomCode = generateRoomCode();
+    }
 
     let selectedQuestions = [];
     let questionIds = [];
@@ -623,8 +759,23 @@ app.post('/api/rooms', async (req, res) => {
     const isClassic = matchLength === 'classic' || matchLength === 5;
     const questionCount = isClassic ? 5 : 3;
 
-    if (!isTournament) {
-      // 1v1 Duel: Pick questions with anti-repeat matchmaking based on recent questions and Elo
+    if (isPractice) {
+      // Solo Practice Mode: Load full question (including server-side hidden tests) without countdown or Elo impact
+      await autoSeedQuestions();
+      const matched =
+        cachedQuestions.find(
+          (q) =>
+            (questionId && q.id === questionId) ||
+            (questionTitle && q.title === questionTitle)
+        ) || cachedQuestions[0];
+
+      if (matched) {
+        const norm = normalizeQuestion(matched);
+        selectedQuestions = [norm];
+        questionIds = [norm.id];
+      }
+    } else if (isBot || !isTournament) {
+      // 1v1 Duel or Bot Duel: Pick questions with anti-repeat matchmaking based on recent questions and Elo
       await autoSeedQuestions();
       const creatorRecent = getRecentQuestions(creator_id);
       const creatorElo = getUserElo(creator_id);
@@ -639,7 +790,9 @@ app.post('/api/rooms', async (req, res) => {
         selectedQuestions = cachedQuestions.slice(0, questionCount).map(normalizeQuestion);
       }
       questionIds = selectedQuestions.map((q) => q.id);
-      addRecentQuestions(creator_id, questionIds);
+      if (!isBot) {
+        addRecentQuestions(creator_id, questionIds);
+      }
     } else {
       // Tournament Mode: Save custom questions one by one
       if (Array.isArray(customQuestions) && customQuestions.length > 0) {
@@ -686,16 +839,49 @@ app.post('/api/rooms', async (req, res) => {
       }
     }
 
-    const durationSeconds = isTournament
+    const durationSeconds = isPractice
+      ? 0
+      : isTournament
       ? (parseInt(duration_minutes, 10) || 30) * 60
-      : (isClassic ? 1500 : 900); // 25 mins (1500s) for Classic, 15 mins (900s) for Blitz
+      : isClassic
+      ? 1500
+      : 900; // 25 mins (1500s) for Classic, 15 mins (900s) for Blitz
 
-    const maxPlayers = isTournament ? 100 : 2;
+    const maxPlayers = isTournament ? 100 : isPractice ? 1 : 2;
+    const resolvedMode = isTournament
+      ? 'tournament'
+      : isPractice
+      ? 'practice'
+      : isBot
+      ? 'bot'
+      : '1v1';
+
+    const participantsMap = new Map();
+    let botConfig = null;
+
+    if (isBot) {
+      const diffKey = BOT_PROFILES[botDifficulty] ? botDifficulty : 'medium';
+      botConfig = { ...BOT_PROFILES[diffKey], difficulty: diffKey };
+      participantsMap.set(botConfig.userId, {
+        userId: botConfig.userId,
+        username: botConfig.username,
+        elo: botConfig.elo,
+        solvedQuestionIds: [],
+        submittedCodes: {},
+        totalTimeMs: 0,
+        disqualified: false,
+        isBot: true,
+        joinedAt: new Date().toISOString(),
+      });
+    }
 
     const newRoom = {
       id: crypto.randomUUID(),
       room_code: roomCode,
-      mode: isTournament ? 'tournament' : '1v1',
+      mode: resolvedMode,
+      isUnranked: isPractice || isBot,
+      botConfig,
+      botTimer: null,
       status: 'waiting',
       max_players: maxPlayers,
       duration_seconds: durationSeconds,
@@ -703,7 +889,7 @@ app.post('/api/rooms', async (req, res) => {
       creator_id: creator_id || crypto.randomUUID(),
       question_ids: questionIds,
       questions: selectedQuestions,
-      participants: new Map(),
+      participants: participantsMap,
       timerInterval: null,
       started_at: null,
       ended_at: null,
@@ -711,17 +897,19 @@ app.post('/api/rooms', async (req, res) => {
 
     activeRooms.set(roomCode, newRoom);
 
-    try {
-      await supabaseAdmin.from('rooms').insert({
-        room_code: roomCode,
-        title: isTournament ? 'Xüsusi Turnir' : '1vs1 Duel Otağı',
-        mode: isTournament ? 'tournament' : 'duel',
-        status: 'waiting',
-        max_players: maxPlayers,
-        duration_seconds: durationSeconds,
-      });
-    } catch (e) {
-      // Ignored for resilience
+    if (!isPractice && !isBot) {
+      try {
+        await supabaseAdmin.from('rooms').insert({
+          room_code: roomCode,
+          title: isTournament ? 'Xüsusi Turnir' : '1vs1 Duel Otağı',
+          mode: isTournament ? 'tournament' : 'duel',
+          status: 'waiting',
+          max_players: maxPlayers,
+          duration_seconds: durationSeconds,
+        });
+      } catch (e) {
+        // Ignored for resilience
+      }
     }
 
     console.log(`[ROOM] Created Room [${roomCode}] (${newRoom.mode}) with ${selectedQuestions.length} questions.`);
@@ -732,6 +920,8 @@ app.post('/api/rooms', async (req, res) => {
         id: newRoom.id,
         room_code: newRoom.room_code,
         mode: newRoom.mode,
+        isUnranked: newRoom.isUnranked,
+        botConfig: newRoom.botConfig,
         duration_seconds: newRoom.duration_seconds,
         max_players: newRoom.max_players,
         questions: newRoom.questions.map(sanitizeQuestionForClient),
@@ -758,6 +948,8 @@ app.get('/api/rooms/:code', async (req, res) => {
           id: room.id,
           room_code: room.room_code,
           mode: room.mode,
+          isUnranked: Boolean(room.isUnranked),
+          botConfig: room.botConfig || null,
           status: room.status,
           max_players: room.max_players,
           duration_seconds: room.duration_seconds,
@@ -821,7 +1013,7 @@ app.get('/api/rooms/:code', async (req, res) => {
 
 function startMatchCountdown(roomCode) {
   const room = activeRooms.get(roomCode);
-  if (!room) return;
+  if (!room || room.mode === 'practice' || !room.duration_seconds) return;
 
   if (room.timerInterval) {
     clearInterval(room.timerInterval);
@@ -846,6 +1038,74 @@ function startMatchCountdown(roomCode) {
   }, 1000);
 }
 
+/**
+ * Zero-RAM Bot Simulator: advances bot progress purely on JS timers (0 child Python processes)
+ */
+function startBotSimulation(roomCode) {
+  const room = activeRooms.get(roomCode);
+  if (!room || room.mode !== 'bot' || !room.botConfig) return;
+
+  if (room.botTimer) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+  }
+
+  const botParticipant = room.participants.get(room.botConfig.userId);
+  if (!botParticipant) return;
+
+  const scheduleNextSolve = (questionIdx) => {
+    const activeRoom = activeRooms.get(roomCode);
+    if (!activeRoom || activeRoom.status !== 'active') return;
+    if (questionIdx >= activeRoom.questions.length) return;
+
+    const { minSec, maxSec } = activeRoom.botConfig;
+    const delaySec = minSec + Math.random() * (maxSec - minSec);
+    const delayMs = Math.round(delaySec * 1000);
+
+    // Halfway status indicator
+    setTimeout(() => {
+      const r = activeRooms.get(roomCode);
+      if (!r || r.status !== 'active') return;
+      io.to(roomCode).emit('opponent_status', {
+        userId: botParticipant.userId,
+        statusText: `Sual ${questionIdx + 1} analiz edir...`,
+        activeQuestionIndex: questionIdx,
+      });
+    }, Math.round(delayMs * 0.45));
+
+    activeRoom.botTimer = setTimeout(() => {
+      const r = activeRooms.get(roomCode);
+      if (!r || r.status !== 'active') return;
+
+      const targetQ = r.questions[questionIdx];
+      if (targetQ && !botParticipant.solvedQuestionIds.includes(targetQ.id)) {
+        botParticipant.solvedQuestionIds.push(targetQ.id);
+        botParticipant.totalTimeMs += delayMs;
+        botParticipant.submittedCodes[targetQ.id] = `# ${botParticipant.username} (${r.botConfig.elo} Elo) tərəfindən simulyasiya edilmiş həll\n${targetQ.starter_code || 'def solution():\n    pass'}`;
+      }
+
+      io.to(roomCode).emit('opponent_progress', {
+        userId: botParticipant.userId,
+        username: botParticipant.username,
+        solvedCount: botParticipant.solvedQuestionIds.length,
+        totalQuestions: r.questions.length,
+        questionId: targetQ?.id,
+        isCorrect: true,
+      });
+
+      io.to(roomCode).emit('scoreboard_update', getSanitizedLeaderboard(r));
+
+      if (botParticipant.solvedQuestionIds.length >= r.questions.length) {
+        concludeMatch(roomCode, 'all_solved', botParticipant);
+      } else {
+        scheduleNextSolve(questionIdx + 1);
+      }
+    }, delayMs);
+  };
+
+  scheduleNextSolve(0);
+}
+
 function concludeMatch(roomCode, reason, winner = null) {
   const room = activeRooms.get(roomCode);
   if (!room || room.status === 'finished') return;
@@ -853,6 +1113,11 @@ function concludeMatch(roomCode, reason, winner = null) {
   if (room.timerInterval) {
     clearInterval(room.timerInterval);
     room.timerInterval = null;
+  }
+
+  if (room.botTimer) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
   }
 
   room.status = 'finished';
@@ -875,21 +1140,69 @@ function concludeMatch(roomCode, reason, winner = null) {
     sortedLeaderboard[0] ||
     null;
 
-  // Calculate Elo deltas for 1v1 duels
+  // Calculate Elo deltas ONLY for ranked 1v1 duels (not bot/practice/unranked)
   let eloDeltas = null;
   const participantsList = Array.from(room.participants.values());
-  if (room.mode === '1v1' && participantsList.length >= 2) {
+  if (room.mode === '1v1' && !room.isUnranked && participantsList.length >= 2) {
     const p1 = participantsList[0];
     const p2 = participantsList[1];
     const winnerId = finalWinner && !finalWinner.disqualified ? finalWinner.userId : null;
     eloDeltas = calculateEloDeltas(p1, p2, winnerId);
   }
 
+  // Record match history for 1v1 and Bot duels
+  if ((room.mode === '1v1' || room.mode === 'bot') && participantsList.length >= 2) {
+    const p1 = participantsList[0];
+    const p2 = participantsList[1];
+    const playedAt = room.ended_at;
+
+    for (const [me, opp] of [[p1, p2], [p2, p1]]) {
+      const won = finalWinner && finalWinner.userId === me.userId && !me.disqualified;
+      const myDeltaInfo = eloDeltas?.[me.userId];
+      recordUserMatchHistory(me.userId, {
+        id: `${roomCode}-${me.userId}`,
+        opponentName: opp.username,
+        opponentElo: opp.elo || 1200,
+        result: won ? 'win' : 'loss',
+        eloDelta: myDeltaInfo ? myDeltaInfo.delta : 0,
+        eloAfter: myDeltaInfo ? myDeltaInfo.newElo : getUserElo(me.userId),
+        mode: room.mode,
+        playedAt,
+      });
+    }
+
+    // Best-effort Supabase matches persistence if table exists
+    if (room.mode === '1v1' && !room.isUnranked) {
+      try {
+        supabaseAdmin
+          .from('matches')
+          .insert({
+            player1_id: p1.userId,
+            player2_id: p2.userId,
+            player1_name: p1.username,
+            player2_name: p2.username,
+            winner_id: finalWinner?.userId || null,
+            player1_elo_delta: eloDeltas?.[p1.userId]?.delta || 0,
+            player2_elo_delta: eloDeltas?.[p2.userId]?.delta || 0,
+            player1_elo_after: eloDeltas?.[p1.userId]?.newElo || getUserElo(p1.userId),
+            player2_elo_after: eloDeltas?.[p2.userId]?.newElo || getUserElo(p2.userId),
+            mode: '1v1',
+          })
+          .then(() => {})
+          .catch(() => {});
+      } catch {
+        // Ignore if table doesn't exist
+      }
+    }
+  }
+
   // Gather code submissions for post-match review & update recent questions
   const codeSubmissions = {};
   for (const p of participantsList) {
     codeSubmissions[p.userId] = p.submittedCodes || {};
-    addRecentQuestions(p.userId, room.question_ids);
+    if (!room.isUnranked) {
+      addRecentQuestions(p.userId, room.question_ids);
+    }
   }
 
   // Persist post-match state on room for page refreshes
@@ -902,6 +1215,8 @@ function concludeMatch(roomCode, reason, winner = null) {
 
   io.to(roomCode).emit('match_ended', {
     roomCode,
+    mode: room.mode,
+    isUnranked: Boolean(room.isUnranked),
     reason,
     winner: finalWinner,
     totalQuestions: room.questions.length,
@@ -919,11 +1234,12 @@ function launchMatch(roomCode) {
   room.status = 'active';
   room.started_at = new Date().toISOString();
 
-  console.log(`[MATCH LAUNCHED] Room [${roomCode}] started with ${room.participants.size} players and ${room.questions.length} questions!`);
+  console.log(`[MATCH LAUNCHED] Room [${roomCode}] (${room.mode}) started with ${room.participants.size} players and ${room.questions.length} questions!`);
 
   io.to(roomCode).emit('match_started', {
     roomCode,
     mode: room.mode,
+    isUnranked: Boolean(room.isUnranked),
     questions: room.questions.map(sanitizeQuestionForClient),
     durationSeconds: room.duration_seconds,
     startedAt: room.started_at,
@@ -931,6 +1247,9 @@ function launchMatch(roomCode) {
   });
 
   startMatchCountdown(roomCode);
+  if (room.mode === 'bot') {
+    startBotSimulation(roomCode);
+  }
 }
 
 // =============================================================================
@@ -1090,6 +1409,8 @@ io.on('connection', (socket) => {
           success: true,
           roomCode: code,
           mode: room.mode,
+          isUnranked: Boolean(room.isUnranked),
+          botConfig: room.botConfig || null,
           status: room.status,
           durationSeconds: room.duration_seconds,
           remainingSeconds: room.remainingSeconds,
@@ -1103,10 +1424,14 @@ io.on('connection', (socket) => {
         });
       }
 
-      // Auto-start 1v1 match when 2nd player joins
-      if (room.mode === '1v1' && room.status === 'waiting' && room.participants.size >= 2) {
-        console.log(`[AUTO-START] 2 players joined 1v1 Room [${code}]. Launching match!`);
-        launchMatch(code);
+      // Auto-start Practice / Bot Duel immediately when human player joins, or 1v1 when 2nd joins
+      if (room.status === 'waiting') {
+        if (room.mode === 'practice' || room.mode === 'bot') {
+          launchMatch(code);
+        } else if (room.mode === '1v1' && room.participants.size >= 2) {
+          console.log(`[AUTO-START] 2 players joined 1v1 Room [${code}]. Launching match!`);
+          launchMatch(code);
+        }
       }
     } catch (err) {
       console.error('[SOCKET] Error in join_room:', err);
@@ -1228,9 +1553,9 @@ io.on('connection', (socket) => {
       const sortedLeaderboard = getSanitizedLeaderboard(room);
       io.to(codeUpper).emit('scoreboard_update', sortedLeaderboard);
 
-      // In 1v1 mode, if a player solves ALL questions, conclude the match
-      if (room.mode === '1v1' && participant && participant.solvedQuestionIds.length >= room.questions.length) {
-        console.log(`[1v1 VICTORY] ${participant.username} solved all ${room.questions.length} questions in Room [${codeUpper}]!`);
+      // In 1v1 or Bot mode, if a player solves ALL questions, conclude the match
+      if ((room.mode === '1v1' || room.mode === 'bot') && participant && participant.solvedQuestionIds.length >= room.questions.length) {
+        console.log(`[${room.mode.toUpperCase()} VICTORY] ${participant.username} solved all ${room.questions.length} questions in Room [${codeUpper}]!`);
         concludeMatch(codeUpper, 'all_solved', participant);
       }
     } catch (err) {
@@ -1276,15 +1601,15 @@ io.on('connection', (socket) => {
       io.to(code).emit('scoreboard_update', sanitizedLeaderboard);
       io.to(code).emit('player_kicked', { userId, username });
 
-      // 3. If 1v1 mode and match is active, conclude the match with the other player as winner
-      if (room.mode === '1v1' && room.status === 'active') {
+      // 3. If 1v1 or Bot mode and match is active, conclude the match with the other player as winner
+      if ((room.mode === '1v1' || room.mode === 'bot') && room.status === 'active') {
         const remainingPlayers = Array.from(room.participants.values()).filter(
           (p) => !p.disqualified && p.userId !== userId
         );
         const winner = remainingPlayers[0] || null;
 
         console.log(
-          `[1v1 AUTO-WIN] Due to disqualification of ${username}, ${winner ? winner.username : 'remaining player'} automatically wins Room [${code}]!`
+          `[${room.mode.toUpperCase()} AUTO-WIN] Due to disqualification of ${username}, ${winner ? winner.username : 'remaining player'} automatically wins Room [${code}]!`
         );
 
         concludeMatch(code, 'disqualification', winner);
@@ -1294,8 +1619,35 @@ io.on('connection', (socket) => {
     }
   });
 
+  // post_match_reaction ({ roomId, message, senderName, userId })
+  socket.on('post_match_reaction', (payload = {}) => {
+    const code = String(payload.roomId || payload.roomCode || '').toUpperCase().trim();
+    const message = String(payload.message || '').trim().slice(0, 80);
+    const senderName = String(payload.senderName || 'Rəqib').trim().slice(0, 40);
+    const userId = payload.userId || socket.id;
+
+    if (!code || !message) return;
+
+    // 2-second anti-spam cooldown per socket
+    const now = Date.now();
+    const lastAt = socketLastReactionAt.get(socket.id) || 0;
+    if (now - lastAt < 1800) {
+      return;
+    }
+    socketLastReactionAt.set(socket.id, now);
+
+    socket.to(code).emit('post_match_reaction', {
+      roomId: code,
+      senderName,
+      message,
+      userId,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   // disconnect
   socket.on('disconnect', () => {
+    socketLastReactionAt.delete(socket.id);
     // Ensure disconnected socket never leaves ghost entry in matchmakingQueue
     removeSocketFromQueues(socket.id);
 

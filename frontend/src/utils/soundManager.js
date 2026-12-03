@@ -67,6 +67,14 @@ class SoundManager {
   }
 
   /**
+   * Play Reaction Pop: Subtle crisp bubble pop for post-match quick reactions
+   */
+  playReactionPop() {
+    this._playTone(660, 0.06, 'sine', 0.10, 0);
+    this._playTone(990, 0.09, 'sine', 0.09, 0.04);
+  }
+
+  /**
    * Play Test Passed: Upbeat 2-tone chime
    */
   playTestPassed() {

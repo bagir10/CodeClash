@@ -3,9 +3,17 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { supabase } from '../supabaseClient';
 import soundManager from '../utils/soundManager';
+import {
+  selectDailyQuestion,
+  getStoredStreak,
+  syncStreakFromSupabase,
+  getSolvedQuestionsSet,
+} from '../utils/dailyChallenge';
 import AppSidebar from '../components/AppSidebar';
+import SoloPractice from '../components/SoloPractice';
 import VideoLessons from '../components/VideoLessons';
 import LeaderboardView from '../components/LeaderboardView';
+import PlayerProfileModal from '../components/PlayerProfileModal';
 import {
   Swords,
   KeyRound,
@@ -25,6 +33,9 @@ import {
   Globe,
   Play,
   X,
+  Bot,
+  Flame,
+  Puzzle,
 } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -40,7 +51,7 @@ export default function Lobby() {
 
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    ['duel', 'tournament', 'lessons', 'leaderboard'].includes(initialTab)
+    ['duel', 'practice', 'tournament', 'lessons', 'leaderboard'].includes(initialTab)
       ? initialTab
       : 'duel'
   );
@@ -256,6 +267,116 @@ export default function Lobby() {
   };
 
   // ---------------------------------------------------------------------------
+  // 2B. DAILY CHALLENGE, STREAK, BOT DUEL & PLAYER PROFILE MODAL STATE
+  // ---------------------------------------------------------------------------
+  const [streakState, setStreakState] = useState(() => getStoredStreak(user?.id));
+  const [dailyQuestion, setDailyQuestion] = useState(null);
+  const [launchingDaily, setLaunchingDaily] = useState(false);
+
+  const [botDifficulty, setBotDifficulty] = useState('medium'); // 'easy' | 'medium' | 'hard'
+  const [botMatchLength, setBotMatchLength] = useState('blitz'); // 'blitz' | 'classic'
+  const [isCreatingBotDuel, setIsCreatingBotDuel] = useState(false);
+
+  const [selectedProfilePlayer, setSelectedProfilePlayer] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadDailyAndStreak() {
+      const synced = await syncStreakFromSupabase(user?.id);
+      if (mounted) setStreakState(synced);
+
+      try {
+        const res = await fetch(`${API_URL}/api/questions`);
+        const data = await res.json();
+        if (mounted && data?.success && Array.isArray(data.questions)) {
+          setDailyQuestion(selectDailyQuestion(data.questions));
+        }
+      } catch {
+        // Silent fallback
+      }
+    }
+
+    loadDailyAndStreak();
+
+    const onStreakUpdated = (e) => {
+      if (mounted && e?.detail) {
+        setStreakState(e.detail);
+      } else if (mounted) {
+        setStreakState(getStoredStreak(user?.id));
+      }
+    };
+    window.addEventListener('codeclash_streak_updated', onStreakUpdated);
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('codeclash_streak_updated', onStreakUpdated);
+    };
+  }, [user?.id]);
+
+  const handleStartDailyChallenge = async () => {
+    if (!dailyQuestion || launchingDaily) return;
+    try {
+      setLaunchingDaily(true);
+      const res = await fetch(`${API_URL}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'practice',
+          questionId: dailyQuestion.id,
+          questionTitle: dailyQuestion.title,
+          creator_id: user.id,
+        }),
+      });
+      const data = await res.json();
+      if (data?.success && data.room?.room_code) {
+        navigate(`/room/${data.room.room_code}`, {
+          state: {
+            isSoloPractice: true,
+            isDailyChallenge: true,
+            dailyQuestionId: dailyQuestion.id,
+            dailyQuestionTitle: dailyQuestion.title,
+          },
+        });
+      } else {
+        alert(data?.error || 'Gündəlik məsələ açıla bilmədi.');
+      }
+    } catch (err) {
+      alert(`Şəbəkə xətası: ${err.message}`);
+    } finally {
+      setLaunchingDaily(false);
+    }
+  };
+
+  const handleStartBotDuel = async () => {
+    if (isCreatingBotDuel) return;
+    try {
+      setIsCreatingBotDuel(true);
+      const res = await fetch(`${API_URL}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'bot',
+          botDifficulty,
+          matchLength: botMatchLength,
+          creator_id: user.id,
+        }),
+      });
+      const data = await res.json();
+      if (data?.success && data.room?.room_code) {
+        navigate(`/room/${data.room.room_code}`, {
+          state: { isBotDuel: true, botDifficulty },
+        });
+      } else {
+        alert(data?.error || 'Bot dueli yaradıla bilmədi.');
+      }
+    } catch (err) {
+      alert(`Şəbəkə xətası: ${err.message}`);
+    } finally {
+      setIsCreatingBotDuel(false);
+    }
+  };
+
+  // ---------------------------------------------------------------------------
   // 3. PRIVATE FRIEND DUEL ROOM STATE
   // ---------------------------------------------------------------------------
   const [isCreating1v1, setIsCreating1v1] = useState(false);
@@ -439,7 +560,15 @@ export default function Lobby() {
         onSelectTab={handleSelectTab}
         user={user}
         userElo={userElo}
+        streakCount={streakState.current_streak}
         onlineCount={onlineCount}
+        onOpenMyProfile={() =>
+          setSelectedProfilePlayer({
+            id: user.id,
+            username: user.username,
+            elo: userElo,
+          })
+        }
         onLogout={handleLogout}
       />
 
@@ -751,8 +880,22 @@ export default function Lobby() {
                     </form>
                   </div>
 
-                  {/* Quick Jump Cards: Tournament, Video Lessons, Leaderboard */}
+                  {/* Quick Jump Cards: Practice, Tournament, Video Lessons, Leaderboard */}
                   <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-4 space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('practice')}
+                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 text-left">
+                        <Puzzle className="w-5 h-5 text-[#81b64c] shrink-0" />
+                        <span className="text-xs font-extrabold text-white">
+                          Fərdi Məşq (30 Sual)
+                        </span>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => handleSelectTab('tournament')}
@@ -797,7 +940,196 @@ export default function Lobby() {
                   </div>
                 </div>
               </div>
+
+              {/* BOTTOM ROW: 🔥 GÜNDƏLİK MƏSƏLƏ & 🤖 BOTLA DUEL */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* 🤖 BOTLA DUEL (Zero-RAM AI Opponent) */}
+                <div className="lg:col-span-7 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 shadow-lg flex flex-col justify-between space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] shrink-0">
+                        <Bot className="w-6 h-6" />
+                      </div>
+                      <h2 className="text-lg font-extrabold text-white">
+                        🤖 Botla Duel
+                      </h2>
+                    </div>
+
+                    <span className="px-2.5 py-1 rounded bg-[#262421] border border-[#3d3a36] text-[11px] font-mono font-bold text-[#bababa]">
+                      Elo dəyişmir
+                    </span>
+                  </div>
+
+                  {/* Bot Difficulty Selection */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setBotDifficulty('easy')}
+                      className={`p-3 rounded-xl border-2 text-left transition-all ${
+                        botDifficulty === 'easy'
+                          ? 'bg-[#262421] border-[#81b64c]'
+                          : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                      }`}
+                    >
+                      <span className="text-xs font-extrabold text-white block">
+                        🟢 Asan Bot
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-[#95c662]">
+                        800 Elo
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setBotDifficulty('medium')}
+                      className={`p-3 rounded-xl border-2 text-left transition-all ${
+                        botDifficulty === 'medium'
+                          ? 'bg-[#262421] border-[#81b64c]'
+                          : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                      }`}
+                    >
+                      <span className="text-xs font-extrabold text-white block">
+                        🟡 Orta Bot
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-amber-300">
+                        1250 Elo
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setBotDifficulty('hard')}
+                      className={`p-3 rounded-xl border-2 text-left transition-all ${
+                        botDifficulty === 'hard'
+                          ? 'bg-[#262421] border-[#81b64c]'
+                          : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                      }`}
+                    >
+                      <span className="text-xs font-extrabold text-white block">
+                        🔴 Çətin Bot
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-rose-400">
+                        1700 Elo
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Bot Format + Start CTA */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <div className="grid grid-cols-2 gap-2 sm:w-56 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setBotMatchLength('blitz')}
+                        className={`py-2.5 px-2 rounded-lg text-[11px] font-mono font-bold border transition-all ${
+                          botMatchLength === 'blitz'
+                            ? 'bg-[#262421] border-[#81b64c] text-[#95c662]'
+                            : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
+                        }`}
+                      >
+                        ⚡ 3 Sual
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBotMatchLength('classic')}
+                        className={`py-2.5 px-2 rounded-lg text-[11px] font-mono font-bold border transition-all ${
+                          botMatchLength === 'classic'
+                            ? 'bg-[#262421] border-[#81b64c] text-[#95c662]'
+                            : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
+                        }`}
+                      >
+                        ♟️ 5 Sual
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleStartBotDuel}
+                      disabled={isCreatingBotDuel}
+                      className="flex-1 py-3 px-5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[2px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+                    >
+                      {isCreatingBotDuel ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <span>Bot Hazırlanır...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Bot className="w-4 h-4" />
+                          <span>Botla Duelə Başla</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 🔥 GÜNDƏLİK MƏSƏLƏ & STREAK CARD */}
+                <div className="lg:col-span-5 bg-[#312e2b] border border-[#81b64c]/60 rounded-xl p-6 shadow-lg flex flex-col justify-between space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#81b64c]/50 flex items-center justify-center text-2xl shrink-0">
+                        🔥
+                      </div>
+                      <h3 className="text-base font-extrabold text-white">
+                        Gündəlik Məsələ
+                      </h3>
+                    </div>
+
+                    <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold">
+                      <Flame className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{streakState.current_streak} gün</span>
+                    </span>
+                  </div>
+
+                  {dailyQuestion ? (
+                    <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 flex items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-white truncate">
+                        {dailyQuestion.title}
+                      </span>
+                      {(streakState.solvedToday ||
+                        getSolvedQuestionsSet(user?.id).has(dailyQuestion.id)) && (
+                        <span className="px-2 py-0.5 rounded bg-[#769656]/25 border border-[#81b64c]/60 text-[#95c662] text-[10px] font-bold shrink-0">
+                          ✓ Həll edilib
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 text-xs font-mono text-[#bababa]">
+                      Günün məsələsi yüklənir...
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleStartDailyChallenge}
+                    disabled={!dailyQuestion || launchingDaily}
+                    className="w-full py-3 px-5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[2px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+                  >
+                    {launchingDaily ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span>Açılır...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Gündəlik Məsələni Həll Et</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
+          )}
+
+          {/* =================================================================
+              TAB 1B: 🧩 FƏRDİ MƏŞQ (SOLO PRACTICE)
+          ================================================================== */}
+          {activeTab === 'practice' && (
+            <SoloPractice
+              user={user}
+              streakCount={streakState.current_streak}
+              solvedDailyToday={streakState.solvedToday}
+            />
           )}
 
           {/* =================================================================
@@ -1116,10 +1448,20 @@ export default function Lobby() {
               user={user}
               userElo={userElo}
               onlineCount={onlineCount}
+              onSelectPlayer={(player) => setSelectedProfilePlayer(player)}
             />
           )}
         </main>
       </div>
+
+      {/* Player Profile & Match History Modal */}
+      {selectedProfilePlayer && (
+        <PlayerProfileModal
+          player={selectedProfilePlayer}
+          currentUser={user}
+          onClose={() => setSelectedProfilePlayer(null)}
+        />
+      )}
     </div>
   );
 }

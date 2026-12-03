@@ -3,12 +3,6 @@ import { supabase } from '../supabaseClient';
 import { Trophy, RefreshCw, Shield, Award, Search, Flame } from 'lucide-react';
 
 function getLeagueBadge(elo) {
-  if (elo >= 1800) {
-    return {
-      label: 'Qrossmeyster',
-      cls: 'bg-amber-950/70 text-amber-300 border border-amber-500/40',
-    };
-  }
   if (elo >= 1500) {
     return {
       label: 'Usta',
@@ -17,8 +11,8 @@ function getLeagueBadge(elo) {
   }
   if (elo >= 1300) {
     return {
-      label: 'Namizəd',
-      cls: 'bg-[#262421] text-white border border-[#524e48]',
+      label: 'Peşəkar',
+      cls: 'bg-amber-950/60 text-amber-300 border border-amber-500/40',
     };
   }
   return {
@@ -27,7 +21,12 @@ function getLeagueBadge(elo) {
   };
 }
 
-export default function LeaderboardView({ user, userElo = 1200, onlineCount = 0 }) {
+export default function LeaderboardView({
+  user,
+  userElo = 1200,
+  onlineCount = 0,
+  onSelectPlayer,
+}) {
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -234,12 +233,14 @@ export default function LeaderboardView({ user, userElo = 1200, onlineCount = 0 
               const league = getLeagueBadge(player.elo);
 
               return (
-                <div
+                <button
                   key={player.id}
-                  className={`px-4 sm:px-6 py-3.5 grid grid-cols-12 items-center transition-colors ${
+                  type="button"
+                  onClick={() => onSelectPlayer?.(player)}
+                  className={`w-full text-left px-4 sm:px-6 py-3.5 grid grid-cols-12 items-center transition-colors cursor-pointer ${
                     isMe
-                      ? 'bg-[#769656]/15 border-l-4 border-l-[#81b64c]'
-                      : 'hover:bg-[#262421]/60'
+                      ? 'bg-[#769656]/15 border-l-4 border-l-[#81b64c] hover:bg-[#769656]/25'
+                      : 'hover:bg-[#262421]/80'
                   }`}
                 >
                   {/* Rank */}
@@ -292,7 +293,7 @@ export default function LeaderboardView({ user, userElo = 1200, onlineCount = 0 
                       {player.wins} qələbə
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

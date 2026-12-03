@@ -27,9 +27,29 @@ import {
   Eye,
   ChevronDown,
   ChevronUp,
+  MessageSquare,
 } from 'lucide-react';
 import soundManager from '../utils/soundManager';
+import {
+  markQuestionSolved,
+  recordDailyChallengeSolved,
+  saveLocalMatchHistory,
+} from '../utils/dailyChallenge';
 import MobileCodeEditor from './MobileCodeEditor';
+
+const QUICK_REACTIONS = [
+  'Əla oyun idi!',
+  'Təkrar duel?',
+  'Çox sürətli həll!',
+  'Uğurlar!',
+];
+
+const BOT_REACTION_REPLIES = {
+  'Əla oyun idi!': 'Təşəkkürlər! Çox maraqlı kod dueli idi! 🤖',
+  'Təkrar duel?': 'Mən həmişə hazıram! Lobbidən yeni duel başlat! ⚡',
+  'Çox sürətli həll!': 'Sənin alqoritmik sürətin də əla idi! 👏',
+  'Uğurlar!': 'Sənə də kodlaşdırmada uğurlar! 🔥',
+};
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
 
@@ -41,6 +61,9 @@ export default function Arena({
   const navigate = useNavigate();
   const location = useLocation();
   const autoStartPractice = Boolean(location.state?.autoStartPractice);
+  const isDailyChallenge = Boolean(location.state?.isDailyChallenge);
+  const dailyQuestionId = location.state?.dailyQuestionId || null;
+  const dailyQuestionTitle = location.state?.dailyQuestionTitle || null;
   const roomCode = (urlRoomCode || propRoomCode || '').toUpperCase().trim();
 
   // ---------------------------------------------------------------------------
@@ -134,13 +157,21 @@ export default function Arena({
   // Monaco Editor Ref
   const editorRef = useRef(null);
 
-  // Post-Match Review Tabs & State
+  // Post-Match Review Tabs & Quick Reactions State
   const [finalResults, setFinalResults] = useState(null);
   const [postMatchTab, setPostMatchTab] = useState('scoreboard'); // 'scoreboard' | 'inspect'
   const [inspectQuestionIndex, setInspectQuestionIndex] = useState(0);
+  const [incomingReaction, setIncomingReaction] = useState(null); // { senderName, message, timestamp }
+  const [sentReactionMsg, setSentReactionMsg] = useState(null);
+  const [reactionCooldown, setReactionCooldown] = useState(false);
+  const [dailyCompletedToast, setDailyCompletedToast] = useState(null);
 
-  // Socket Ref
+  // Socket & Room Mode Refs
   const socketRef = useRef(null);
+  const roomModeRef = useRef(null);
+  useEffect(() => {
+    roomModeRef.current = room?.mode || null;
+  }, [room?.mode]);
 
   // ---------------------------------------------------------------------------
   // 5. SOUND TOGGLE HANDLER
@@ -361,6 +392,23 @@ export default function Arena({
         }
       }
 
+      // Save match summary locally for Player Profile Modal (1v1 or Bot Duel)
+      const resolvedMode = data?.mode || roomModeRef.current || '1v1';
+      if (resolvedMode === '1v1' || resolvedMode === 'bot') {
+        const opp = (data?.participants || []).find((p) => p.userId !== user.id);
+        const won = Boolean(data?.winner && data.winner.userId === user.id);
+        saveLocalMatchHistory(user.id, {
+          id: `${roomCode}-${Date.now()}`,
+          opponentName: opp?.username || 'Rəqib',
+          opponentElo: opp?.elo || 1200,
+          result: won ? 'win' : 'loss',
+          eloDelta: data?.eloDeltas?.[user.id]?.delta || 0,
+          eloAfter: typeof myElo === 'number' ? myElo : 1200,
+          mode: resolvedMode,
+          playedAt: new Date().toISOString(),
+        });
+      }
+
       // Play Victory or Defeat Sound
       const isWinner = data.winner && data.winner.userId === user.id;
       if (isWinner) {
@@ -370,19 +418,32 @@ export default function Arena({
       }
     });
 
+    // Post-match quick reactions listener
+    socket.on('post_match_reaction', (reaction) => {
+      if (reaction && reaction.userId !== user.id) {
+        setIncomingReaction(reaction);
+        soundManager.playReactionPop();
+      }
+    });
+
     return () => {
       socket.disconnect();
       socketRef.current = null;
     };
   }, [roomCode, serverUrl, user.id, user.username, autoStartPractice, navigate]);
 
+  const isSoloPractice =
+    Boolean(location.state?.isSoloPractice) || room?.mode === 'practice';
+  const isBotDuel =
+    Boolean(location.state?.isBotDuel) || room?.mode === 'bot';
+
   // ---------------------------------------------------------------------------
   // 8. RELIABLE ANTI-CHEAT VIOLATION HANDLER (1200ms COOLDOWN & 3-STRIKE KICK)
   // ---------------------------------------------------------------------------
   const handleViolation = useCallback(
     (reason = 'WINDOW_BLUR_OR_ALT_TAB') => {
-      // Activate anti-cheat listeners ONLY when the match is actively running
-      if (status !== 'active' || isDisqualifiedRef.current) return;
+      // Activate anti-cheat listeners ONLY in competitive matches (not Solo Practice)
+      if (status !== 'active' || isDisqualifiedRef.current || isSoloPractice) return;
 
       const now = Date.now();
       // 1200ms timestamp cooldown: a single Alt+Tab press will only count as 1 warning
@@ -428,9 +489,9 @@ export default function Arena({
     [status, roomCode, user, navigate]
   );
 
-  // Attach BOTH window blur & document visibilitychange ONLY when match is active
+  // Attach BOTH window blur & document visibilitychange ONLY when match is active & not Solo Practice
   useEffect(() => {
-    if (status !== 'active' || isDisqualified) return;
+    if (status !== 'active' || isDisqualified || isSoloPractice) return;
 
     const onBlur = () => {
       handleViolation('WINDOW_BLUR_OR_ALT_TAB');
@@ -536,6 +597,18 @@ export default function Arena({
             if (!userSolvedIds.includes(currentQuestion.id)) {
               setUserSolvedIds((prev) => [...prev, currentQuestion.id]);
             }
+
+            // Persist solved question for Fərdi Məşq & update Daily Challenge streak if applicable
+            markQuestionSolved(user.id, currentQuestion);
+            const matchesDaily =
+              isDailyChallenge ||
+              (dailyQuestionId && currentQuestion.id === dailyQuestionId) ||
+              (dailyQuestionTitle && currentQuestion.title === dailyQuestionTitle);
+            if (matchesDaily) {
+              recordDailyChallengeSolved(user.id).then((resStreak) => {
+                setDailyCompletedToast(`🔥 Gündəlik məsələ tamamlandı! Streak: ${resStreak.current_streak} gün`);
+              });
+            }
           } else if ((ack.totalPassedTests || 0) > 0) {
             // Partial test passed chime
             soundManager.playTestPassed();
@@ -543,7 +616,39 @@ export default function Arena({
         }
       }
     );
-  }, [status, currentQuestion, isDisqualified, isSubmitting, roomCode, currentCode, user.id, userSolvedIds, isMobile]);
+  }, [status, currentQuestion, isDisqualified, isSubmitting, roomCode, currentCode, user.id, userSolvedIds, isMobile, isDailyChallenge, dailyQuestionId, dailyQuestionTitle]);
+
+  const handleSendQuickReaction = (message) => {
+    if (!message || reactionCooldown) return;
+    setReactionCooldown(true);
+    setSentReactionMsg(message);
+    soundManager.playReactionPop();
+
+    setTimeout(() => {
+      setReactionCooldown(false);
+    }, 2000);
+
+    if (isBotDuel) {
+      const botName = opponentParticipant?.username || 'Bot';
+      const reply = BOT_REACTION_REPLIES[message] || 'Əla oyun idi! 🤖';
+      setTimeout(() => {
+        setIncomingReaction({
+          senderName: botName,
+          message: reply,
+          timestamp: new Date().toISOString(),
+        });
+        soundManager.playReactionPop();
+      }, 500);
+      return;
+    }
+
+    socketRef.current?.emit('post_match_reaction', {
+      roomId: roomCode,
+      message,
+      senderName: user.username,
+      userId: user.id,
+    });
+  };
 
   // Keep ref up to date for Monaco keyboard shortcuts
   const submitRef = useRef(handleSubmitCode);
@@ -997,8 +1102,8 @@ export default function Arena({
             </h2>
             <p className="text-xs text-[#bababa] font-mono mt-1">Otaq Kodu: {roomCode}</p>
 
-            {/* Elo Delta Rating Display */}
-            {myEloInfo && (
+            {/* Elo Delta Rating Display (Ranked 1v1 vs Unranked Bot Duel) */}
+            {myEloInfo ? (
               <div className="mt-4 inline-flex items-center space-x-3 px-4 py-2 rounded-xl bg-[#312e2b] border border-[#3d3a36] font-mono shadow-lg">
                 <span className="text-xs text-[#bababa]">Elo Reytinqi:</span>
                 <span className="text-xs text-white font-bold">{myEloInfo.oldElo}</span>
@@ -1014,8 +1119,34 @@ export default function Arena({
                   {myEloInfo.delta >= 0 ? `+${myEloInfo.delta}` : myEloInfo.delta} Elo
                 </span>
               </div>
+            ) : (isBotDuel || finalResults?.isUnranked) && (
+              <div className="mt-4 inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#312e2b] border border-[#3d3a36] font-mono text-xs text-[#bababa] shadow-lg">
+                <span>🤖 Botla Duel — Elo dəyişmir (Unranked)</span>
+              </div>
             )}
           </div>
+
+          {/* Highlighted Incoming Quick Reaction Banner */}
+          {incomingReaction && (
+            <div className="w-full mb-4 p-3.5 rounded-xl bg-[#312e2b] border-2 border-[#81b64c] flex items-center justify-between gap-3 shadow-lg">
+              <div className="flex items-center space-x-2.5 text-xs">
+                <MessageSquare className="w-4 h-4 text-[#81b64c] shrink-0" />
+                <span className="font-extrabold text-[#95c662]">
+                  {incomingReaction.senderName}:
+                </span>
+                <span className="font-bold text-white">
+                  "{incomingReaction.message}"
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIncomingReaction(null)}
+                className="text-xs text-[#bababa] hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {/* Sub-Tabs: Scoreboard vs Inspect Opponent's Code */}
           <div className="w-full flex items-center justify-center space-x-2 my-5">
@@ -1186,9 +1317,42 @@ export default function Arena({
             </div>
           )}
 
+          {/* Post-Match Quick Reaction Chips */}
+          <div className="w-full mt-6 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between text-xs font-bold text-[#bababa]">
+              <span className="flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5 text-[#81b64c]" />
+                <span>Sürətli Reaksiyalar</span>
+              </span>
+              {sentReactionMsg && (
+                <span className="text-[11px] font-mono text-[#95c662]">
+                  Göndərildi: "{sentReactionMsg}"
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {QUICK_REACTIONS.map((msg) => (
+                <button
+                  key={msg}
+                  type="button"
+                  disabled={reactionCooldown}
+                  onClick={() => handleSendQuickReaction(msg)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all ${
+                    sentReactionMsg === msg
+                      ? 'bg-[#769656]/25 border-[#81b64c] text-[#95c662]'
+                      : 'bg-[#262421] hover:bg-[#3d3a36] border-[#3d3a36] text-white'
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  {msg}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <button
             onClick={() => navigate('/')}
-            className="mt-8 px-8 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white shadow-lg transition-all"
+            className="mt-6 px-8 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white shadow-lg transition-all"
           >
             Əsas Lobbiyə Qayıt
           </button>
@@ -1410,36 +1574,63 @@ export default function Arena({
         </div>
       )}
 
+      {/* Daily Challenge Completed Toast */}
+      {dailyCompletedToast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 bg-[#312e2b] border-2 border-[#81b64c] text-[#95c662] px-5 py-2.5 rounded-xl shadow-2xl flex items-center space-x-3 text-xs font-mono font-bold">
+          <span>{dailyCompletedToast}</span>
+          <button
+            type="button"
+            onClick={() => setDailyCompletedToast(null)}
+            className="text-white ml-2 text-sm"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* ---------------------------------------------------------------------
           TOP BAR: BRANDING, OPPONENT PROGRESS, QUESTION TABS & TIMER
       ---------------------------------------------------------------------- */}
       <header className="h-14 border-b border-[#3d3a36] bg-[#1f1e1b] px-3 sm:px-4 flex items-center justify-between shrink-0 shadow-md sticky top-0 z-30">
-        {/* Left: Branding & Room Code */}
+        {/* Left: Branding & Room Code (or Back to Practice List button) */}
         <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            title="Lobbiyə Qayıt"
-            className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#81b64c] border-b-2 border-[#5d8734] text-sm hover:bg-[#95c662] transition-colors"
-          >
-            <span>⚔️</span>
-          </button>
-          <div>
-            <h1 className="text-xs sm:text-sm font-extrabold tracking-tight text-white leading-tight">
-              Code<span className="text-[#81b64c]">Clash</span>
-            </h1>
-            <span className="text-[10px] font-mono text-[#95c662] font-bold tracking-wider">
-              {roomCode}
-            </span>
-          </div>
+          {isSoloPractice ? (
+            <button
+              type="button"
+              onClick={() => navigate('/?tab=practice')}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-xs font-bold text-white transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#81b64c]" />
+              <span>← Məşq Siyahısına Qayıt</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                title="Lobbiyə Qayıt"
+                className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#81b64c] border-b-2 border-[#5d8734] text-sm hover:bg-[#95c662] transition-colors"
+              >
+                <span>⚔️</span>
+              </button>
+              <div>
+                <h1 className="text-xs sm:text-sm font-extrabold tracking-tight text-white leading-tight">
+                  Code<span className="text-[#81b64c]">Clash</span>
+                </h1>
+                <span className="text-[10px] font-mono text-[#95c662] font-bold tracking-wider">
+                  {roomCode}
+                </span>
+              </div>
+            </>
+          )}
 
           {/* Opponent Live Status & Solved Progress (Desktop) */}
-          {opponentParticipant && (
+          {!isSoloPractice && opponentParticipant && (
             <div className="hidden lg:flex items-center space-x-2 pl-3 border-l border-[#3d3a36]">
               <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#312e2b] border border-[#3d3a36] text-white text-xs font-mono">
                 <Zap className="w-3.5 h-3.5 text-[#81b64c] animate-pulse" />
                 <span className="font-bold">
-                  {opponentParticipant.username}: <span className="text-[#95c662]">{opponentSolvedCount}/{questions.length}</span>
+                  ⚡ {opponentParticipant.username}: <span className="text-[#95c662]">{opponentSolvedCount}/{questions.length}</span>
                 </span>
               </div>
               {oppStat?.statusText && (
@@ -1450,7 +1641,7 @@ export default function Arena({
             </div>
           )}
 
-          {warningCount > 0 && (
+          {!isSoloPractice && warningCount > 0 && (
             <div className="flex items-center space-x-1 px-2 py-0.5 rounded-full bg-rose-950 text-rose-400 border border-rose-600/50 text-[10px] font-mono font-bold">
               <AlertTriangle className="w-3 h-3" />
               <span>{warningCount}/3</span>
@@ -1504,16 +1695,22 @@ export default function Arena({
             )}
           </button>
 
-          <div className="flex items-center space-x-1 sm:space-x-1.5 text-xs sm:text-sm font-mono font-bold text-white bg-[#262421] px-2 sm:px-3 py-1.5 rounded-lg border border-[#3d3a36]">
-            <Clock
-              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
-                remainingSeconds <= 60 ? 'text-rose-400 animate-bounce' : 'text-[#81b64c]'
-              }`}
-            />
-            <span className={remainingSeconds <= 60 ? 'text-rose-400' : 'text-white'}>
-              {formatTimer(remainingSeconds)}
-            </span>
-          </div>
+          {isSoloPractice ? (
+            <div className="hidden sm:flex items-center space-x-1.5 text-xs font-mono font-bold text-[#95c662] bg-[#262421] px-3 py-1.5 rounded-lg border border-[#3d3a36]">
+              <span>{isDailyChallenge ? '🔥 Gündəlik Məsələ' : '🧩 Fərdi Məşq'}</span>
+            </div>
+          ) : (
+            <div className="flex items-center space-x-1 sm:space-x-1.5 text-xs sm:text-sm font-mono font-bold text-white bg-[#262421] px-2 sm:px-3 py-1.5 rounded-lg border border-[#3d3a36]">
+              <Clock
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+                  remainingSeconds <= 60 ? 'text-rose-400 animate-bounce' : 'text-[#81b64c]'
+                }`}
+              />
+              <span className={remainingSeconds <= 60 ? 'text-rose-400' : 'text-white'}>
+                {formatTimer(remainingSeconds)}
+              </span>
+            </div>
+          )}
 
           {/* Desktop "Kodu Yoxla" Button (Hidden on Mobile) */}
           <button
