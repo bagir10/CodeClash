@@ -908,6 +908,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         last_name,
         father_name,
         city,
+        education_office,
         school,
         grade,
         phone,
@@ -920,6 +921,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       const cleanLast = String(last_name || '').trim();
       const cleanFather = String(father_name || '').trim();
       const cleanCity = String(city || '').trim();
+      const cleanEducationOffice = String(education_office || '').trim();
       const cleanSchool = String(school || '').trim();
       const cleanGrade = parseInt(String(grade ?? ''), 10);
       const cleanPhone = String(phone || '').trim();
@@ -932,6 +934,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         !cleanLast ||
         !cleanFather ||
         !cleanCity ||
+        !cleanEducationOffice ||
         !cleanSchool ||
         !cleanPhone ||
         !cleanEmail ||
@@ -940,7 +943,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       ) {
         return res.status(400).json({
           success: false,
-          error: 'Zəhmət olmasa bütün məcburi qeydiyyat xanalarını doldurun.',
+          error: 'Zəhmət olmasa bütün məcburi qeydiyyat xanalarını (o cümlədən Regional Təhsil İdarəsini) doldurun.',
         });
       }
 
@@ -990,6 +993,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         last_name: cleanLast,
         father_name: cleanFather,
         city: cleanCity,
+        education_office: cleanEducationOffice,
         school: cleanSchool,
         grade: cleanGrade,
         phone: cleanPhone,
@@ -1012,6 +1016,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
             last_name: cleanLast,
             father_name: cleanFather,
             city: cleanCity,
+            education_office: cleanEducationOffice,
             school: cleanSchool,
             grade: cleanGrade,
             phone: cleanPhone,
@@ -1875,7 +1880,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         const [stuRes, attRes] = await Promise.all([
           fetchAllRows(
             'olympiad_students',
-            'id, utis_code, first_name, last_name, father_name, city, school, grade, phone, email, created_at',
+            'id, utis_code, first_name, last_name, father_name, city, education_office, school, grade, phone, email, created_at',
             'created_at',
             false
           ),

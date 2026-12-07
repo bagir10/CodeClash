@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { AZERBAIJAN_REGIONS } from '../utils/azerbaijanRegions';
+import {
+  AZERBAIJAN_REGIONS,
+  EDUCATION_OFFICES,
+  MANUAL_OVERRIDE_OFFICES,
+  getEducationOfficeByRegion,
+} from '../utils/azerbaijanRegions';
 import { exportOlympiadWorkbook } from '../utils/olympiadExcelExport';
 import {
   Trophy,
@@ -161,6 +166,7 @@ export default function OlympiadView() {
     last_name: '',
     father_name: '',
     city: '',
+    education_office: '',
     school: '',
     grade: '9',
     phone: '',
@@ -228,6 +234,7 @@ export default function OlympiadView() {
   const [adminAnalytics, setAdminAnalytics] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [filterCity, setFilterCity] = useState('');
+  const [filterEducationOffice, setFilterEducationOffice] = useState('');
   const [filterSchool, setFilterSchool] = useState('');
   const [filterGrade, setFilterGrade] = useState('');
   const [filterSearch, setFilterSearch] = useState('');
@@ -847,29 +854,39 @@ export default function OlympiadView() {
     return Array.from(set).sort();
   }, [analyticsRecords]);
 
+  const availableEducationOffices = useMemo(() => {
+    const set = new Set();
+    analyticsRecords.forEach((r) => {
+      if (r.student?.education_office) set.add(r.student.education_office);
+    });
+    return Array.from(set).sort();
+  }, [analyticsRecords]);
+
   const availableSchools = useMemo(() => {
     const set = new Set();
     analyticsRecords.forEach((r) => {
       if (filterCity && r.student?.city !== filterCity) return;
+      if (filterEducationOffice && r.student?.education_office !== filterEducationOffice) return;
       if (r.student?.school) set.add(r.student.school);
     });
     return Array.from(set).sort();
-  }, [analyticsRecords, filterCity]);
+  }, [analyticsRecords, filterCity, filterEducationOffice]);
 
   const filteredRecords = useMemo(() => {
     const q = filterSearch.trim().toLowerCase();
     return analyticsRecords.filter((r) => {
       const st = r.student || {};
       if (filterCity && st.city !== filterCity) return false;
+      if (filterEducationOffice && st.education_office !== filterEducationOffice) return false;
       if (filterSchool && st.school !== filterSchool) return false;
       if (filterGrade && String(st.grade) !== String(filterGrade)) return false;
       if (q) {
-        const hay = `${st.utis_code} ${st.first_name} ${st.last_name} ${st.father_name} ${st.school}`.toLowerCase();
+        const hay = `${st.utis_code} ${st.first_name} ${st.last_name} ${st.father_name} ${st.school} ${st.education_office || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [analyticsRecords, filterCity, filterSchool, filterGrade, filterSearch]);
+  }, [analyticsRecords, filterCity, filterEducationOffice, filterSchool, filterGrade, filterSearch]);
 
   const activeQuestion = examQuestions[currentQIndex] || null;
   const answeredCount = Object.values(examAnswers).filter(
@@ -1055,7 +1072,16 @@ export default function OlympiadView() {
                         value={regForm.city}
                         onFocus={() => setCitySearchOpen(true)}
                         onChange={(e) => {
-                          setRegForm({ ...regForm, city: e.target.value });
+                          const nextCity = e.target.value;
+                          const matchedOffice = getEducationOfficeByRegion(nextCity);
+                          setRegForm((prev) => ({
+                            ...prev,
+                            city: nextCity,
+                            education_office:
+                              matchedOffice && !MANUAL_OVERRIDE_OFFICES.has(prev.education_office)
+                                ? matchedOffice
+                                : prev.education_office,
+                          }));
                           setCitySearchOpen(true);
                         }}
                         placeholder="Axtar və ya yaz (məs: Bakı)"
@@ -1068,7 +1094,15 @@ export default function OlympiadView() {
                               key={region}
                               type="button"
                               onClick={() => {
-                                setRegForm({ ...regForm, city: region });
+                                const matchedOffice = getEducationOfficeByRegion(region);
+                                setRegForm((prev) => ({
+                                  ...prev,
+                                  city: region,
+                                  education_office:
+                                    matchedOffice && !MANUAL_OVERRIDE_OFFICES.has(prev.education_office)
+                                      ? matchedOffice
+                                      : prev.education_office,
+                                }));
                                 setCitySearchOpen(false);
                               }}
                               className="w-full text-left px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#312e2b] hover:text-[#95c662] transition-colors"
@@ -1082,17 +1116,38 @@ export default function OlympiadView() {
 
                     <div>
                       <label className="block text-xs font-bold text-[#bababa] mb-1.5">
-                        Məktəb adı / nömrəsi *
+                        Tabe olduğu qurum (Regional Təhsil İdarəsi) *
                       </label>
-                      <input
-                        type="text"
+                      <select
                         required
-                        value={regForm.school}
-                        onChange={(e) => setRegForm({ ...regForm, school: e.target.value })}
-                        placeholder="Məs: Bakı 132-134 nömrəli məktəb"
+                        value={regForm.education_office}
+                        onChange={(e) =>
+                          setRegForm({ ...regForm, education_office: e.target.value })
+                        }
                         className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
-                      />
+                      >
+                        <option value="">Təhsil idarəsini seçin...</option>
+                        {EDUCATION_OFFICES.map((office) => (
+                          <option key={office} value={office}>
+                            {office}
+                          </option>
+                        ))}
+                      </select>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#bababa] mb-1.5">
+                      Məktəb adı / nömrəsi *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={regForm.school}
+                      onChange={(e) => setRegForm({ ...regForm, school: e.target.value })}
+                      placeholder="Məs: Bakı 132-134 nömrəli məktəb"
+                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2420,7 +2475,7 @@ export default function OlympiadView() {
                   </div>
 
                   {/* Filters Bar */}
-                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <div className="relative">
                       <Search className="w-4 h-4 text-[#bababa] absolute left-3 top-3" />
                       <input
@@ -2431,6 +2486,25 @@ export default function OlympiadView() {
                         className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#81b64c]"
                       />
                     </div>
+
+                    <select
+                      value={filterEducationOffice}
+                      onChange={(e) => {
+                        setFilterEducationOffice(e.target.value);
+                        setFilterSchool('');
+                      }}
+                      className="bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                    >
+                      <option value="">Bütün Regional Təhsil İdarələri</option>
+                      {(availableEducationOffices.length > 0
+                        ? availableEducationOffices
+                        : EDUCATION_OFFICES
+                      ).map((office) => (
+                        <option key={office} value={office}>
+                          {office}
+                        </option>
+                      ))}
+                    </select>
 
                     <select
                       value={filterCity}
@@ -2484,6 +2558,7 @@ export default function OlympiadView() {
                             <th className="px-4 py-3">Sıra</th>
                             <th className="px-4 py-3">UTİS</th>
                             <th className="px-4 py-3">Şagird</th>
+                            <th className="px-4 py-3">Tabe Olduğu Qurum</th>
                             <th className="px-4 py-3">Şəhər / Məktəb</th>
                             <th className="px-4 py-3">Sinif</th>
                             <th className="px-4 py-3">Bal</th>
@@ -2495,7 +2570,7 @@ export default function OlympiadView() {
                         <tbody className="divide-y divide-[#3d3a36]">
                           {filteredRecords.length === 0 ? (
                             <tr>
-                              <td colSpan={9} className="px-4 py-8 text-center text-[#bababa]">
+                              <td colSpan={10} className="px-4 py-8 text-center text-[#bababa]">
                                 Filtrə uyğun iştirakçı tapılmadı.
                               </td>
                             </tr>
@@ -2514,6 +2589,9 @@ export default function OlympiadView() {
                                   </td>
                                   <td className="px-4 py-3 font-bold text-white">
                                     {st.first_name} {st.last_name}
+                                  </td>
+                                  <td className="px-4 py-3 text-[#bababa] max-w-[200px] truncate" title={st.education_office || '—'}>
+                                    {st.education_office || '—'}
                                   </td>
                                   <td className="px-4 py-3 text-[#bababa]">
                                     <span className="text-white">{st.city}</span> • {st.school}
@@ -2575,12 +2653,17 @@ export default function OlympiadView() {
                       {selectedStudentRecord.student.last_name}{' '}
                       {selectedStudentRecord.student.father_name}
                     </h3>
-                    <span className="text-xs font-mono text-[#95c662]">
+                    <span className="text-xs font-mono text-[#95c662] block">
                       UTİS: {selectedStudentRecord.student.utis_code} •{' '}
                       {selectedStudentRecord.student.city} •{' '}
                       {selectedStudentRecord.student.school} ({selectedStudentRecord.student.grade}
                       -ci sinif)
                     </span>
+                    {selectedStudentRecord.student.education_office && (
+                      <span className="text-[11px] text-[#bababa] block mt-0.5">
+                        Qurum: {selectedStudentRecord.student.education_office}
+                      </span>
+                    )}
                   </div>
                   <button
                     type="button"

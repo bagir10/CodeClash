@@ -39,7 +39,7 @@ function isOpenMatch(studentAnswer, expectedSpec) {
   return variants.includes(norm);
 }
 
-function autoFitColumns(rows, minWidth = 10, maxWidth = 42) {
+function autoFitColumns(rows, minWidth = 10, maxWidth = 44) {
   if (!rows || rows.length === 0) return [];
   const keys = Object.keys(rows[0]);
   return keys.map((key) => {
@@ -61,7 +61,7 @@ function appendConfiguredSheet(wb, sheetName, rows) {
 }
 
 /**
- * Generates and downloads a 6-sheet Excel analytics workbook for the Olympiad.
+ * Generates and downloads a 7-sheet Excel analytics workbook for the Olympiad.
  */
 export function exportOlympiadWorkbook({ records = [], questions = [] }) {
   const sortedRecords = [...records].sort((a, b) => {
@@ -79,7 +79,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
       .map((r) => r.student.id)
   );
 
-  // Sheet 1: Ümumi Nəticələr
+  // Sheet 1: Ümumi Nəticələr (includes Tabe Olduğu Qurum)
   const sheet1Rows = sortedRecords.map((r, idx) => {
     const st = r.student || {};
     const att = r.attempt || {};
@@ -92,6 +92,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
       'Soyad': st.last_name || '',
       'Ata adı': st.father_name || '',
       'Şəhər/Rayon': st.city || '',
+      'Tabe Olduğu Qurum': st.education_office || 'Digər',
       'Məktəb': st.school || '',
       'Sinif': st.grade ? `${st.grade}-ci sinif` : '',
       'Telefon': st.phone || '',
@@ -139,14 +140,15 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     })
     .sort((a, b) => b['Orta Bal'] - a['Orta Bal']);
 
-  // Sheet 3: Məktəblər üzrə Reytinq
+  // Sheet 3: Məktəblər üzrə Reytinq (includes Tabe Olduğu Qurum)
   const schoolMap = new Map();
   for (const r of sortedRecords) {
     const city = r.student?.city || 'Digər';
+    const educationOffice = r.student?.education_office || 'Digər';
     const school = r.student?.school || 'Naməlum Məktəb';
-    const key = `${city}|||${school}`;
+    const key = `${city}|||${educationOffice}|||${school}`;
     if (!schoolMap.has(key)) {
-      schoolMap.set(key, { city, school, participants: [], finished: [] });
+      schoolMap.set(key, { city, educationOffice, school, participants: [], finished: [] });
     }
     const entry = schoolMap.get(key);
     entry.participants.push(r);
@@ -160,6 +162,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
       const pcts = sample.map((x) => (x.maxScore > 0 ? (x.score / x.maxScore) * 100 : 0));
       return {
         city: s.city,
+        educationOffice: s.educationOffice,
         school: s.school,
         count: s.participants.length,
         avgScore: scores.length ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : 0,
@@ -171,6 +174,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     .map((s, idx) => ({
       'Sıra': idx + 1,
       'Şəhər/Rayon': s.city,
+      'Tabe Olduğu Qurum': s.educationOffice,
       'Məktəb': s.school,
       'İştirakçı Sayı': s.count,
       'Orta Bal': s.avgScore,
@@ -197,7 +201,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     };
   });
 
-  // Sheet 5: Sual Analizi (Supports Closed & Open questions)
+  // Sheet 5: Sual Analizi (Closed & Open)
   const finishedOrActive = sortedRecords.filter((r) => r.status !== 'not_started');
   const denom = finishedOrActive.length || 1;
 
@@ -244,7 +248,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     };
   });
 
-  // Sheet 6: Şagird Cavab Matrisi (Supports Closed & Open typed answers)
+  // Sheet 6: Şagird Cavab Matrisi (Closed & Open)
   const sheet6Rows = sortedRecords.map((r) => {
     const st = r.student || {};
     const row = {
@@ -280,6 +284,35 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     return row;
   });
 
+  // Sheet 7: Regional İdarələr
+  const officeMap = new Map();
+  for (const r of sortedRecords) {
+    const office = r.student?.education_office || 'Digər / Göstərilməyib';
+    if (!officeMap.has(office)) {
+      officeMap.set(office, { office, participants: [], finished: [] });
+    }
+    const entry = officeMap.get(office);
+    entry.participants.push(r);
+    if (r.status === 'submitted' || r.status === 'timeout') {
+      entry.finished.push(r);
+    }
+  }
+
+  const sheet7Rows = Array.from(officeMap.values())
+    .map((o) => {
+      const sample = o.finished.length > 0 ? o.finished : o.participants;
+      const scores = sample.map((x) => x.score);
+      const pcts = sample.map((x) => (x.maxScore > 0 ? (x.score / x.maxScore) * 100 : 0));
+      return {
+        'Regional Təhsil İdarəsi / Qurum': o.office,
+        'İştirakçı Sayı': o.participants.length,
+        'Orta Bal': scores.length ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : 0,
+        'Maksimum Bal': scores.length ? Math.max(...scores) : 0,
+        'Uğur Faizi (%)': pcts.length ? round1(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0,
+      };
+    })
+    .sort((a, b) => b['Orta Bal'] - a['Orta Bal']);
+
   const wb = XLSX.utils.book_new();
   appendConfiguredSheet(wb, 'Ümumi Nəticələr', sheet1Rows);
   appendConfiguredSheet(wb, 'Şəhər və Rayon Statistikası', sheet2Rows);
@@ -287,6 +320,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
   appendConfiguredSheet(wb, 'Siniflər üzrə Müqayisə', sheet4Rows);
   appendConfiguredSheet(wb, 'Sual Analizi', sheet5Rows);
   appendConfiguredSheet(wb, 'Şagird Cavab Matrisi', sheet6Rows);
+  appendConfiguredSheet(wb, 'Regional İdarələr', sheet7Rows);
 
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Baku',

@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS public.olympiad_students (
     last_name TEXT NOT NULL,
     father_name TEXT NOT NULL,
     city TEXT NOT NULL,
+    education_office TEXT,
     school TEXT NOT NULL,
     grade INTEGER NOT NULL CHECK (grade >= 6 AND grade <= 11),
     phone TEXT NOT NULL,
@@ -54,8 +55,12 @@ CREATE TABLE IF NOT EXISTS public.olympiad_students (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Safe migration if olympiad_students was created earlier
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS education_office TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_utis ON public.olympiad_students (utis_code);
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_city ON public.olympiad_students (city);
+CREATE INDEX IF NOT EXISTS idx_olympiad_students_education_office ON public.olympiad_students (education_office);
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_school ON public.olympiad_students (school);
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_grade ON public.olympiad_students (grade);
 
