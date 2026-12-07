@@ -51,15 +51,39 @@ export default function Lobby() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState(
-    ['duel', 'practice', 'olympiad', 'tournament', 'lessons', 'leaderboard'].includes(initialTab)
-      ? initialTab
-      : 'duel'
-  );
+  const resolveTabFromLocation = () => {
+    if (
+      typeof window !== 'undefined' &&
+      window.location.pathname.toLowerCase().startsWith('/olimpiada')
+    ) {
+      return 'olympiad';
+    }
+    const raw =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('tab')
+        : initialTab;
+    if (raw === 'olimpiada' || raw === 'olympiad') return 'olympiad';
+    return ['duel', 'practice', 'tournament', 'lessons', 'leaderboard'].includes(raw)
+      ? raw
+      : 'duel';
+  };
+
+  const [activeTab, setActiveTab] = useState(resolveTabFromLocation);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveTab(resolveTabFromLocation());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const handleSelectTab = (tab) => {
     if (tab === 'olympiad') {
-      navigate('/olimpiada');
+      if (typeof window !== 'undefined' && window.location.pathname !== '/olimpiada') {
+        window.history.pushState(null, '', '/olimpiada');
+      }
+      navigate('/olimpiada', { replace: true });
       return;
     }
     setActiveTab(tab);

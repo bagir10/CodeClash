@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { supabase } from './supabaseClient';
 import Auth from './pages/Auth';
 import Lobby from './pages/Lobby';
@@ -64,6 +64,64 @@ function syncUserSession(user) {
     const apiUrl = rawApiUrl.replace(/\/+$/, '');
     fetch(`${apiUrl}/health`, { method: 'GET' }).catch(() => {});
   }
+}
+
+function isOlympiadPathOrTab(pathname, search) {
+  if (String(pathname || '').toLowerCase().startsWith('/olimpiada')) return true;
+  try {
+    const tab = new URLSearchParams(search || '').get('tab');
+    return tab === 'olimpiada' || tab === 'olympiad';
+  } catch {
+    return false;
+  }
+}
+
+function AppRoutes({ session }) {
+  const location = useLocation();
+  const [popTick, setPopTick] = useState(0);
+
+  useEffect(() => {
+    const onPopState = () => setPopTick((t) => t + 1);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Evaluate both React Router location and raw browser URL on load & popstate
+  const currentPathname =
+    typeof window !== 'undefined' ? window.location.pathname : location.pathname;
+  const currentSearch =
+    typeof window !== 'undefined' ? window.location.search : location.search;
+  const directOlympiad =
+    popTick >= 0 &&
+    (isOlympiadPathOrTab(location.pathname, location.search) ||
+      isOlympiadPathOrTab(currentPathname, currentSearch));
+
+  if (!session) {
+    if (directOlympiad) {
+      return <OlympiadPage session={null} />;
+    }
+    return (
+      <Routes>
+        <Route path="/olimpiada" element={<OlympiadPage session={null} />} />
+        <Route path="/olimpiada/*" element={<OlympiadPage session={null} />} />
+        <Route path="*" element={<Auth />} />
+      </Routes>
+    );
+  }
+
+  if (directOlympiad && !String(location.pathname || '').startsWith('/room/')) {
+    return <OlympiadPage session={session} />;
+  }
+
+  return (
+    <Routes>
+      <Route path="/olimpiada" element={<OlympiadPage session={session} />} />
+      <Route path="/olimpiada/*" element={<OlympiadPage session={session} />} />
+      <Route path="/room/:roomId" element={<Arena />} />
+      <Route path="/" element={<Lobby />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
 }
 
 export default function App() {
@@ -240,18 +298,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/olimpiada" element={<OlympiadPage session={session} />} />
-        {!session ? (
-          <Route path="*" element={<Auth />} />
-        ) : (
-          <>
-            <Route path="/" element={<Lobby />} />
-            <Route path="/room/:roomId" element={<Arena />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </>
-        )}
-      </Routes>
+      <AppRoutes session={session} />
     </BrowserRouter>
   );
 }
