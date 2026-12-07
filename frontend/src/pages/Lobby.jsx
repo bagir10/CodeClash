@@ -14,6 +14,7 @@ import SoloPractice from '../components/SoloPractice';
 import VideoLessons from '../components/VideoLessons';
 import LeaderboardView from '../components/LeaderboardView';
 import PlayerProfileModal from '../components/PlayerProfileModal';
+import OlympiadView from '../components/OlympiadView';
 import {
   Swords,
   KeyRound,
@@ -51,12 +52,16 @@ export default function Lobby() {
 
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    ['duel', 'practice', 'tournament', 'lessons', 'leaderboard'].includes(initialTab)
+    ['duel', 'practice', 'olympiad', 'tournament', 'lessons', 'leaderboard'].includes(initialTab)
       ? initialTab
       : 'duel'
   );
 
   const handleSelectTab = (tab) => {
+    if (tab === 'olympiad') {
+      navigate('/olimpiada');
+      return;
+    }
     setActiveTab(tab);
     setSearchParams(tab === 'duel' ? {} : { tab }, { replace: true });
   };
@@ -1434,6 +1439,11 @@ export default function Lobby() {
               </div>
             </div>
           )}
+
+          {/* =================================================================
+              TAB: 🏆 OLIMPIADA
+          ================================================================== */}
+          {activeTab === 'olympiad' && <OlympiadView />}
 
           {/* =================================================================
               TAB 3: 🎬 VIDEO DƏRSLƏR

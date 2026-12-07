@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import {
   Mail,
@@ -337,8 +338,19 @@ export default function Auth() {
           </button>
         </form>
 
+        {/* Direct Olympiad Portal Link for School Students */}
+        <div className="mt-5 pt-4 border-t border-[#3d3a36]">
+          <Link
+            to="/olimpiada"
+            className="w-full py-2.5 px-4 rounded-xl bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] hover:border-[#81b64c]/60 text-xs font-extrabold text-[#95c662] flex items-center justify-center gap-2 transition-colors"
+          >
+            <span>🏆 Respublika Məktəblərarası Olimpiada</span>
+            <span>→</span>
+          </Link>
+        </div>
+
         {/* Footer Note */}
-        <p className="mt-6 text-center text-[11px] text-[#bababa] font-mono">
+        <p className="mt-4 text-center text-[11px] text-[#bababa] font-mono">
           CodeClash ilə yarışaraq Python bacarıqlarınızı inkişaf etdirin.
         </p>
       </div>

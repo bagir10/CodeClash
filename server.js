@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { supabase, supabaseAdmin } from './supabaseClient.js';
 import { executePythonCode, getExecutionQueueStats } from './codeExecutor.js';
 import { QUESTION_BANK, getQuestionsForDuel } from './questionBank.js';
+import { registerOlympiadRoutes } from './olympiadRoutes.js';
 
 dotenv.config();
 
@@ -728,6 +729,9 @@ app.get('/api/players/:userId/profile', async (req, res) => {
     });
   }
 });
+
+// Mount National School Olympiad REST API routes (lightweight stateless JSON)
+registerOlympiadRoutes(app, supabaseAdmin);
 
 /**
  * POST /api/rooms

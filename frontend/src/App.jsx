@@ -4,6 +4,7 @@ import { supabase } from './supabaseClient';
 import Auth from './pages/Auth';
 import Lobby from './pages/Lobby';
 import Arena from './components/Arena';
+import OlympiadPage from './pages/Olympiad';
 
 /**
  * Safely removes OAuth access_token and refresh_token hash fragments
@@ -239,15 +240,18 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      {!session ? (
-        <Auth />
-      ) : (
-        <Routes>
-          <Route path="/" element={<Lobby />} />
-          <Route path="/room/:roomId" element={<Arena />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      )}
+      <Routes>
+        <Route path="/olimpiada" element={<OlympiadPage session={session} />} />
+        {!session ? (
+          <Route path="*" element={<Auth />} />
+        ) : (
+          <>
+            <Route path="/" element={<Lobby />} />
+            <Route path="/room/:roomId" element={<Arena />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </>
+        )}
+      </Routes>
     </BrowserRouter>
   );
 }

@@ -13,8 +13,13 @@ const NAV_ITEMS = [
     label: 'Məşq',
   },
   {
-    id: 'tournament',
+    id: 'olympiad',
     emoji: '🏆',
+    label: 'Olimpiada',
+  },
+  {
+    id: 'tournament',
+    emoji: '🏟️',
     label: 'Turnir',
   },
   {
