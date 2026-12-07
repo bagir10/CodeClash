@@ -28,7 +28,7 @@ import {
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
 const STORAGE_TOKEN_KEY = 'codeclash_olympiad_token';
-const STORAGE_ADMIN_KEY = 'codeclash_olympiad_admin_pw';
+const STORAGE_TEACHER_TOKEN_KEY = 'codeclash_olympiad_teacher_token';
 
 function formatMMSS(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -52,6 +52,7 @@ function createEmptyQuestionDraft(orderIndex = 1) {
   return {
     id: null,
     order_index: orderIndex,
+    question_type: 'closed',
     topic: 'Alqoritmlər',
     points: 10,
     question_text: '',
@@ -61,7 +62,18 @@ function createEmptyQuestionDraft(orderIndex = 1) {
     option_c: '',
     option_d: '',
     correct_option: 'A',
+    correct_answer: '',
   };
+}
+
+function isOpenAnswerMatched(studentAns, expectedSpec) {
+  const norm = String(studentAns ?? '').trim().toLowerCase();
+  if (!norm) return false;
+  const variants = String(expectedSpec ?? '')
+    .split('|')
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  return variants.includes(norm);
 }
 
 function renderHighlightedPython(code) {
@@ -119,7 +131,8 @@ function renderHighlightedPython(code) {
 }
 
 export default function OlympiadView() {
-  const [activeSubTab, setActiveSubTab] = useState('auth'); // 'auth' | 'exam' | 'admin'
+  // Only 2 clean top tabs: 'student' (Şagird Girişi + Unified Exam Flow) and 'admin' (Müəllim Paneli)
+  const [activeSubTab, setActiveSubTab] = useState('student');
 
   // Public status / window info
   const [olympiadStatus, setOlympiadStatus] = useState(null);
@@ -136,14 +149,13 @@ export default function OlympiadView() {
   const [student, setStudent] = useState(null);
   const [attemptMeta, setAttemptMeta] = useState(null);
 
-  // Auth forms state
+  // Student Auth forms state
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [loginUtis, setLoginUtis] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Registration form fields
   const [regForm, setRegForm] = useState({
     first_name: '',
     last_name: '',
@@ -159,7 +171,7 @@ export default function OlympiadView() {
   const [citySearchOpen, setCitySearchOpen] = useState(false);
   const cityDropdownRef = useRef(null);
 
-  // Exam arena state
+  // Unified Exam Arena state
   const [examPhase, setExamPhase] = useState('briefing'); // 'briefing' | 'active' | 'summary'
   const [examLoading, setExamLoading] = useState(false);
   const [examError, setExamError] = useState('');
@@ -170,23 +182,33 @@ export default function OlympiadView() {
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isSubmittingExam, setIsSubmittingExam] = useState(false);
-  const [examSummary, setExamSummary] = useState(null); // { attempt, review, settings }
+  const [examSummary, setExamSummary] = useState(null);
 
   const answersRef = useRef(examAnswers);
   const saveTimerRef = useRef(null);
   const autoSubmittedRef = useRef(false);
 
-  // Admin panel state
-  const [adminPassword, setAdminPassword] = useState(() => {
+  // Teacher Auth & Dashboard state
+  const [teacherToken, setTeacherToken] = useState(() => {
     try {
-      return sessionStorage.getItem(STORAGE_ADMIN_KEY) || '';
+      return localStorage.getItem(STORAGE_TEACHER_TOKEN_KEY) || '';
     } catch {
       return '';
     }
   });
-  const [adminUnlocked, setAdminUnlocked] = useState(false);
-  const [adminPwInput, setAdminPwInput] = useState('');
-  const [adminAuthError, setAdminAuthError] = useState('');
+  const [teacher, setTeacher] = useState(null);
+  const [teacherAuthMode, setTeacherAuthMode] = useState('login'); // 'login' | 'register'
+  const [teacherAuthLoading, setTeacherAuthLoading] = useState(false);
+  const [teacherAuthError, setTeacherAuthError] = useState('');
+  const [teacherLoginForm, setTeacherLoginForm] = useState({ email: '', password: '' });
+  const [teacherRegForm, setTeacherRegForm] = useState({
+    first_name: '',
+    last_name: '',
+    school: '',
+    email: '',
+    password: '',
+  });
+
   const [adminSubView, setAdminSubView] = useState('analytics'); // 'questions' | 'analytics'
   const [adminSchemaMissing, setAdminSchemaMissing] = useState(false);
   const [adminSettings, setAdminSettings] = useState({
@@ -202,6 +224,7 @@ export default function OlympiadView() {
   const [adminQuestions, setAdminQuestions] = useState([]);
   const [questionDraft, setQuestionDraft] = useState(() => createEmptyQuestionDraft(1));
   const [questionSaving, setQuestionSaving] = useState(false);
+  const [questionError, setQuestionError] = useState('');
   const [adminAnalytics, setAdminAnalytics] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [filterCity, setFilterCity] = useState('');
@@ -214,7 +237,6 @@ export default function OlympiadView() {
     answersRef.current = examAnswers;
   }, [examAnswers]);
 
-  // Close city dropdown when clicking outside
   useEffect(() => {
     const onDocClick = (e) => {
       if (cityDropdownRef.current && !cityDropdownRef.current.contains(e.target)) {
@@ -244,11 +266,58 @@ export default function OlympiadView() {
     }
   }, []);
 
-  // Load initial public status & restore student session if token exists
   useEffect(() => {
     fetchPublicStatus();
   }, [fetchPublicStatus]);
 
+  // Start or Resume Exam
+  const handleStartOrResumeExam = useCallback(
+    async (overrideToken = null) => {
+      const tok = overrideToken || studentToken;
+      if (!tok) return;
+      setExamError('');
+      setExamLoading(true);
+      autoSubmittedRef.current = false;
+
+      try {
+        const res = await fetch(`${API_URL}/api/olympiad/exam`, {
+          headers: { Authorization: `Bearer ${tok}` },
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          setExamError(data.error || 'İmtahana başlamaq mümkün olmadı.');
+          fetchPublicStatus();
+          return;
+        }
+
+        setAttemptMeta(data.attempt || null);
+        setExamQuestions(data.questions || []);
+
+        if (data.status === 'submitted' || data.status === 'timeout') {
+          setExamSummary({
+            attempt: data.attempt,
+            review: data.review || null,
+            settings: data.settings,
+          });
+          setExamPhase('summary');
+        } else {
+          setExamAnswers(data.attempt?.answers || {});
+          setCurrentQIndex(0);
+          setRemainingSeconds(data.remaining_seconds || 0);
+          setSaveStatus('saved');
+          setExamPhase('active');
+        }
+      } catch {
+        setExamError('İmtahan məlumatları yüklənərkən şəbəkə xətası baş verdi.');
+      } finally {
+        setExamLoading(false);
+      }
+    },
+    [studentToken, fetchPublicStatus]
+  );
+
+  // Restore Student Session
   useEffect(() => {
     if (!studentToken) return;
     let cancelled = false;
@@ -267,10 +336,8 @@ export default function OlympiadView() {
           setOlympiadStatus((prev) => ({ ...(prev || {}), ...data }));
           setUntilStartSeconds(data.secondsUntilStart || 0);
 
-          if (data.attempt?.status === 'in_progress') {
-            setActiveSubTab('exam');
-          } else if (data.attempt && data.attempt.status !== 'in_progress') {
-            setActiveSubTab('exam');
+          if (data.attempt) {
+            handleStartOrResumeExam(studentToken);
           }
         } else if (res.status === 401) {
           localStorage.removeItem(STORAGE_TOKEN_KEY);
@@ -286,7 +353,7 @@ export default function OlympiadView() {
     return () => {
       cancelled = true;
     };
-  }, [studentToken]);
+  }, [studentToken, handleStartOrResumeExam]);
 
   // Pre-exam countdown tick when before_window
   useEffect(() => {
@@ -332,10 +399,15 @@ export default function OlympiadView() {
         setStudentToken(data.token);
         setStudent(data.student);
         setAttemptMeta(data.attempt || null);
-        setActiveSubTab('exam');
+        setExamPhase('briefing');
+        if (data.attempt) {
+          handleStartOrResumeExam(data.token);
+        }
       }
     } catch (err) {
-      setAuthError(err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.');
+      setAuthError(
+        err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.'
+      );
     } finally {
       setAuthLoading(false);
     }
@@ -372,10 +444,12 @@ export default function OlympiadView() {
         setStudentToken(data.token);
         setStudent(data.student);
         setAttemptMeta(null);
-        setActiveSubTab('exam');
+        setExamPhase('briefing');
       }
     } catch (err) {
-      setAuthError(err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.');
+      setAuthError(
+        err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.'
+      );
     } finally {
       setAuthLoading(false);
     }
@@ -390,51 +464,9 @@ export default function OlympiadView() {
     setExamQuestions([]);
     setExamAnswers({});
     setExamSummary(null);
+    setExamError('');
     autoSubmittedRef.current = false;
   };
-
-  // Start or Resume Exam
-  const handleStartOrResumeExam = useCallback(async () => {
-    if (!studentToken) return;
-    setExamError('');
-    setExamLoading(true);
-    autoSubmittedRef.current = false;
-
-    try {
-      const res = await fetch(`${API_URL}/api/olympiad/exam`, {
-        headers: { Authorization: `Bearer ${studentToken}` },
-      });
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        setExamError(data.error || 'İmtahana başlamaq mümkün olmadı.');
-        fetchPublicStatus();
-        return;
-      }
-
-      setAttemptMeta(data.attempt || null);
-      setExamQuestions(data.questions || []);
-
-      if (data.status === 'submitted' || data.status === 'timeout') {
-        setExamSummary({
-          attempt: data.attempt,
-          review: data.review || null,
-          settings: data.settings,
-        });
-        setExamPhase('summary');
-      } else {
-        setExamAnswers(data.attempt?.answers || {});
-        setCurrentQIndex(0);
-        setRemainingSeconds(data.remaining_seconds || 0);
-        setSaveStatus('saved');
-        setExamPhase('active');
-      }
-    } catch {
-      setExamError('İmtahan məlumatları yüklənərkən şəbəkə xətası baş verdi.');
-    } finally {
-      setExamLoading(false);
-    }
-  }, [studentToken, fetchPublicStatus]);
 
   // Save Progress Helper
   const saveProgressToServer = useCallback(
@@ -558,14 +590,41 @@ export default function OlympiadView() {
     }, 550);
   };
 
+  const handleOpenAnswerChange = (questionId, textValue) => {
+    if (examPhase !== 'active') return;
+    const next = { ...examAnswers };
+    if (String(textValue).trim().length > 0) {
+      next[questionId] = textValue;
+    } else {
+      delete next[questionId];
+    }
+    setExamAnswers(next);
+    setSaveStatus('saving');
+
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveProgressToServer(next);
+    }, 600);
+  };
+
+  const handleOpenAnswerBlur = () => {
+    if (examPhase !== 'active') return;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveProgressToServer(answersRef.current);
+  };
+
   // ===========================================================================
-  // ADMIN PANEL LOGIC
+  // TEACHER AUTH & ADMIN PANEL LOGIC
   // ===========================================================================
-  const loadAdminBundle = useCallback(async (pw) => {
-    if (!pw) return;
+  const loadAdminBundle = useCallback(async (tok) => {
+    if (!tok) return;
     setAnalyticsLoading(true);
     try {
-      const headers = { 'x-admin-password': pw };
+      const headers = { Authorization: `Bearer ${tok}` };
       const [setRes, qRes, anaRes] = await Promise.all([
         fetch(`${API_URL}/api/olympiad/admin/settings`, { headers }),
         fetch(`${API_URL}/api/olympiad/admin/questions`, { headers }),
@@ -578,8 +637,9 @@ export default function OlympiadView() {
       ]);
 
       if (setRes.status === 401) {
-        sessionStorage.removeItem(STORAGE_ADMIN_KEY);
-        setAdminUnlocked(false);
+        localStorage.removeItem(STORAGE_TEACHER_TOKEN_KEY);
+        setTeacherToken('');
+        setTeacher(null);
         return;
       }
 
@@ -598,50 +658,108 @@ export default function OlympiadView() {
         setAdminAnalytics(anaData);
       }
     } catch {
-      // Ignore error
+      // Ignore transient network error
     } finally {
       setAnalyticsLoading(false);
     }
   }, []);
 
+  // Restore Teacher Session when opening Müəllim Paneli or on mount if token exists
   useEffect(() => {
-    if (activeSubTab === 'admin' && adminPassword && !adminUnlocked) {
-      fetch(`${API_URL}/api/olympiad/admin/verify`, {
-        method: 'POST',
-        headers: { 'x-admin-password': adminPassword },
-      })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d?.verified) {
-            setAdminUnlocked(true);
-            loadAdminBundle(adminPassword);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [activeSubTab, adminPassword, adminUnlocked, loadAdminBundle]);
+    if (!teacherToken || teacher) return;
+    let cancelled = false;
 
-  const handleAdminLogin = async (e) => {
+    fetch(`${API_URL}/api/olympiad/teacher/me`, {
+      headers: { Authorization: `Bearer ${teacherToken}` },
+    })
+      .then((r) => r.json().then((d) => ({ status: r.status, data: d })))
+      .then(({ status, data }) => {
+        if (cancelled) return;
+        if (status === 200 && data?.success && data.teacher) {
+          setTeacher(data.teacher);
+          loadAdminBundle(teacherToken);
+        } else if (status === 401) {
+          localStorage.removeItem(STORAGE_TEACHER_TOKEN_KEY);
+          setTeacherToken('');
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [teacherToken, teacher, loadAdminBundle]);
+
+  const handleTeacherLogin = async (e) => {
     e.preventDefault();
-    setAdminAuthError('');
+    setTeacherAuthError('');
+    setTeacherAuthLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/olympiad/admin/verify`, {
+      const res = await fetch(`${API_URL}/api/olympiad/teacher/login`, {
         method: 'POST',
-        headers: { 'x-admin-password': adminPwInput },
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(teacherLoginForm),
       });
-      const data = await res.json();
-      if (!res.ok || !data.verified) {
-        setAdminAuthError(data.error || 'Müəllim şifrəsi yanlışdır.');
+      let data = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.success) {
+        setTeacherAuthError(data?.error || `Giriş xətası (HTTP ${res.status})`);
         return;
       }
-      sessionStorage.setItem(STORAGE_ADMIN_KEY, adminPwInput);
-      setAdminPassword(adminPwInput);
-      setAdminUnlocked(true);
-      setAdminPwInput('');
-      loadAdminBundle(adminPwInput);
-    } catch {
-      setAdminAuthError('Serverlə əlaqə yaradılmadı.');
+      localStorage.setItem(STORAGE_TEACHER_TOKEN_KEY, data.token);
+      setTeacherToken(data.token);
+      setTeacher(data.teacher);
+      setTeacherLoginForm({ email: '', password: '' });
+      loadAdminBundle(data.token);
+    } catch (err) {
+      setTeacherAuthError(err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı.');
+    } finally {
+      setTeacherAuthLoading(false);
     }
+  };
+
+  const handleTeacherRegister = async (e) => {
+    e.preventDefault();
+    setTeacherAuthError('');
+    setTeacherAuthLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/olympiad/teacher/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(teacherRegForm),
+      });
+      let data = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.success) {
+        setTeacherAuthError(data?.error || `Qeydiyyat xətası (HTTP ${res.status})`);
+        return;
+      }
+      localStorage.setItem(STORAGE_TEACHER_TOKEN_KEY, data.token);
+      setTeacherToken(data.token);
+      setTeacher(data.teacher);
+      setTeacherRegForm({ first_name: '', last_name: '', school: '', email: '', password: '' });
+      loadAdminBundle(data.token);
+    } catch (err) {
+      setTeacherAuthError(err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı.');
+    } finally {
+      setTeacherAuthLoading(false);
+    }
+  };
+
+  const handleTeacherLogout = () => {
+    localStorage.removeItem(STORAGE_TEACHER_TOKEN_KEY);
+    setTeacherToken('');
+    setTeacher(null);
+    setAdminAnalytics(null);
+    setAdminQuestions([]);
   };
 
   const handleSaveAdminSettings = async (e) => {
@@ -653,7 +771,7 @@ export default function OlympiadView() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'x-admin-password': adminPassword,
+          Authorization: `Bearer ${teacherToken}`,
         },
         body: JSON.stringify(adminSettings),
       });
@@ -672,6 +790,7 @@ export default function OlympiadView() {
   const handleSaveQuestion = async (e) => {
     e.preventDefault();
     setQuestionSaving(true);
+    setQuestionError('');
     try {
       const isEdit = Boolean(questionDraft.id);
       const url = isEdit
@@ -683,16 +802,20 @@ export default function OlympiadView() {
         method,
         headers: {
           'Content-Type': 'application/json',
-          'x-admin-password': adminPassword,
+          Authorization: `Bearer ${teacherToken}`,
         },
         body: JSON.stringify(questionDraft),
       });
       const data = await res.json();
-      if (res.ok && data.success) {
-        await loadAdminBundle(adminPassword);
-        setQuestionDraft(createEmptyQuestionDraft(adminQuestions.length + (isEdit ? 1 : 2)));
-        fetchPublicStatus();
+      if (!res.ok || !data.success) {
+        setQuestionError(data?.error || 'Sual yadda saxlanılmadı.');
+        return;
       }
+      await loadAdminBundle(teacherToken);
+      setQuestionDraft(createEmptyQuestionDraft(adminQuestions.length + (isEdit ? 1 : 2)));
+      fetchPublicStatus();
+    } catch {
+      setQuestionError('Şəbəkə xətası baş verdi.');
     } finally {
       setQuestionSaving(false);
     }
@@ -702,10 +825,10 @@ export default function OlympiadView() {
     try {
       const res = await fetch(`${API_URL}/api/olympiad/admin/questions/${qId}`, {
         method: 'DELETE',
-        headers: { 'x-admin-password': adminPassword },
+        headers: { Authorization: `Bearer ${teacherToken}` },
       });
       if (res.ok) {
-        await loadAdminBundle(adminPassword);
+        await loadAdminBundle(teacherToken);
         fetchPublicStatus();
       }
     } catch {
@@ -749,11 +872,13 @@ export default function OlympiadView() {
   }, [analyticsRecords, filterCity, filterSchool, filterGrade, filterSearch]);
 
   const activeQuestion = examQuestions[currentQIndex] || null;
-  const answeredCount = Object.keys(examAnswers).length;
+  const answeredCount = Object.values(examAnswers).filter(
+    (v) => String(v ?? '').trim().length > 0
+  ).length;
 
   return (
     <div className="space-y-6">
-      {/* Top Section Header (Clean Single-Line Heading, No Subtitle) */}
+      {/* Top Section Header (Clean Single-Line Heading, No Subtitle, Only 2 Tabs) */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#3d3a36] pb-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center text-white shadow">
@@ -762,13 +887,13 @@ export default function OlympiadView() {
           <h1 className="text-2xl font-black text-white tracking-tight">Olimpiada</h1>
         </div>
 
-        {/* 3 Clean Main Sub-Tabs */}
+        {/* 2 Clean Main Tabs: Şagird Girişi & Müəllim Paneli */}
         <div className="flex flex-wrap items-center gap-2 bg-[#1f1e1b] border border-[#3d3a36] p-1 rounded-xl">
           <button
             type="button"
-            onClick={() => setActiveSubTab('auth')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-2 ${
-              activeSubTab === 'auth'
+            onClick={() => setActiveSubTab('student')}
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-2 ${
+              activeSubTab === 'student'
                 ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
                 : 'text-[#bababa] hover:text-white hover:bg-[#312e2b]'
             }`}
@@ -778,20 +903,8 @@ export default function OlympiadView() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveSubTab('exam')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-2 ${
-              activeSubTab === 'exam'
-                ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
-                : 'text-[#bababa] hover:text-white hover:bg-[#312e2b]'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>İmtahan Arenası</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setActiveSubTab('admin')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-2 ${
               activeSubTab === 'admin'
                 ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
                 : 'text-[#bababa] hover:text-white hover:bg-[#312e2b]'
@@ -804,81 +917,12 @@ export default function OlympiadView() {
       </div>
 
       {/* =====================================================================
-          TAB 1: ŞAGİRD GİRİŞİ VƏ QEYDİYYAT
+          TAB 1: ŞAGİRD GİRİŞİ + UNIFIED EXAM FLOW
       ====================================================================== */}
-      {activeSubTab === 'auth' && (
-        <div className="max-w-3xl mx-auto">
-          {student ? (
-            <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-lg">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#3d3a36] pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#81b64c]/20 border border-[#81b64c]/50 flex items-center justify-center text-[#95c662] font-black text-lg">
-                    {student.first_name?.charAt(0)}
-                    {student.last_name?.charAt(0)}
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-extrabold text-white">
-                      {student.first_name} {student.last_name} {student.father_name}
-                    </h2>
-                    <span className="inline-block mt-1 px-2.5 py-0.5 rounded bg-[#262421] border border-[#3d3a36] text-xs font-mono text-[#95c662]">
-                      UTİS: {student.utis_code}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleStudentLogout}
-                  className="px-3.5 py-2 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-rose-400 flex items-center gap-1.5"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Çıxış</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3">
-                  <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
-                    Şəhər / Rayon
-                  </span>
-                  <span className="font-bold text-white">{student.city}</span>
-                </div>
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3">
-                  <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
-                    Məktəb
-                  </span>
-                  <span className="font-bold text-white">{student.school}</span>
-                </div>
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3">
-                  <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
-                    Sinif
-                  </span>
-                  <span className="font-bold text-white">{student.grade}-ci sinif</span>
-                </div>
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3">
-                  <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
-                    Əlaqə
-                  </span>
-                  <span className="font-bold text-white truncate block">
-                    {student.phone} • {student.email}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('exam')}
-                className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all flex items-center justify-center gap-2"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>
-                  {attemptMeta && attemptMeta.status !== 'in_progress'
-                    ? 'İmtahan Nəticəmə Bax'
-                    : 'İmtahan Arenasına Keç'}
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 shadow-xl space-y-6">
+      {activeSubTab === 'student' && (
+        <div>
+          {!student ? (
+            <div className="max-w-3xl mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 shadow-xl space-y-6">
               {/* Toggle Login vs Register */}
               <div className="grid grid-cols-2 gap-2 bg-[#1f1e1b] p-1.5 rounded-xl border border-[#3d3a36]">
                 <button
@@ -962,9 +1006,7 @@ export default function OlympiadView() {
                 <form onSubmit={handleStudentRegister} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#bababa] mb-1.5">
-                        Ad *
-                      </label>
+                      <label className="block text-xs font-bold text-[#bababa] mb-1.5">Ad *</label>
                       <input
                         type="text"
                         required
@@ -1003,7 +1045,6 @@ export default function OlympiadView() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Searchable Region Selector + Custom Fallback */}
                     <div ref={cityDropdownRef} className="relative">
                       <label className="block text-xs font-bold text-[#bababa] mb-1.5">
                         Şəhər / Rayon *
@@ -1143,484 +1184,691 @@ export default function OlympiadView() {
                 </form>
               )}
             </div>
-          )}
-        </div>
-      )}
-
-      {/* =====================================================================
-          TAB 2: ŞAGİRD İMTAHAN ARENASI
-      ====================================================================== */}
-      {activeSubTab === 'exam' && (
-        <div>
-          {!student ? (
-            <div className="max-w-xl mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-8 text-center space-y-4">
-              <Lock className="w-10 h-10 text-[#81b64c] mx-auto" />
-              <h2 className="text-xl font-black text-white">Şagird Girişi Tələb Olunur</h2>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('auth')}
-                className="px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
-              >
-                UTİS Girişi / Qeydiyyata Keç
-              </button>
-            </div>
-          ) : examPhase === 'briefing' ? (
-            <div className="max-w-3xl mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-6 shadow-xl">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3d3a36] pb-4">
-                <h2 className="text-xl font-black text-white">
-                  {olympiadStatus?.settings?.title || 'Respublika Məktəblərarası İnformatika Olimpiadası'}
-                </h2>
-                <span className="px-3 py-1 rounded-lg bg-[#262421] border border-[#3d3a36] text-xs font-mono text-[#95c662]">
-                  Bakı vaxtı: {olympiadStatus?.serverTimeBaku || '--:--'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
-                  <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
-                    İmtahan Pəncərəsi
-                  </span>
-                  <span className="text-base font-black text-white font-mono">
-                    {olympiadStatus?.settings?.window_start || '10:00'} –{' '}
-                    {olympiadStatus?.settings?.window_end || '18:00'}
-                  </span>
+          ) : (
+            <div className="space-y-5">
+              {/* Compact Logged-in Student Header with Çıxış button */}
+              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#81b64c]/20 border border-[#81b64c]/50 flex items-center justify-center text-[#95c662] font-black text-sm shrink-0">
+                    {student.first_name?.charAt(0)}
+                    {student.last_name?.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-white truncate">
+                      {student.first_name} {student.last_name} {student.father_name}
+                    </div>
+                    <div className="text-[11px] font-mono text-[#bababa] truncate">
+                      UTİS: <span className="text-[#95c662]">{student.utis_code}</span> •{' '}
+                      {student.city} • {student.school} ({student.grade}-ci sinif)
+                    </div>
+                  </div>
                 </div>
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
-                  <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
-                    Müddət
-                  </span>
-                  <span className="text-base font-black text-white font-mono">
-                    {olympiadStatus?.settings?.duration_minutes || 60} Dəqiqə
-                  </span>
-                </div>
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
-                  <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
-                    Sual Sayı
-                  </span>
-                  <span className="text-base font-black text-[#95c662] font-mono">
-                    {olympiadStatus?.questionCount ?? '—'} Test (ABCD)
-                  </span>
-                </div>
-              </div>
-
-              <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 space-y-2 text-xs text-[#bababa]">
-                <div className="font-extrabold text-white uppercase tracking-wider">
-                  İmtahan Qaydaları
-                </div>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li>Hər şagird UTİS kodu ilə yalnız 1 dəfə imtahanda iştirak edə bilər.</li>
-                  <li>Cavablarınız avtomatik yadda saxlanılır; səhifə yenilənsə də davam edə bilərsiniz.</li>
-                  <li>Taymer 00:00 olduqda və ya pəncərə bağlandıqda imtahan avtomatik təsdiqlənir.</li>
-                </ul>
-              </div>
-
-              {examError && (
-                <div className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-bold">
-                  {examError}
-                </div>
-              )}
-
-              {attemptMeta && attemptMeta.status !== 'in_progress' ? (
                 <button
                   type="button"
-                  onClick={handleStartOrResumeExam}
-                  disabled={examLoading}
-                  className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
+                  onClick={handleStudentLogout}
+                  className="px-3.5 py-2 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-rose-400 flex items-center gap-1.5"
                 >
-                  {examLoading ? 'Yüklənir...' : '📊 Yekun Nəticəmi Göstər'}
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Çıxış</span>
                 </button>
-              ) : olympiadStatus?.windowState === 'before_window' &&
-                attemptMeta?.status !== 'in_progress' ? (
-                <div className="bg-[#1f1e1b] border border-amber-500/40 rounded-xl p-5 text-center space-y-2">
-                  <span className="text-xs font-bold text-amber-300 uppercase tracking-wider block">
-                    İmtahan Pəncərəsinin Açılmasına Qalan Vaxt
-                  </span>
-                  <span className="text-3xl font-black font-mono text-white block">
-                    {formatMMSS(untilStartSeconds)}
-                  </span>
-                </div>
-              ) : (olympiadStatus?.windowState === 'after_window' ||
-                  olympiadStatus?.windowState === 'inactive') &&
-                attemptMeta?.status !== 'in_progress' ? (
-                <div className="bg-rose-950/40 border border-rose-500/40 rounded-xl p-5 text-center text-sm font-bold text-rose-200">
-                  {olympiadStatus?.windowState === 'inactive'
-                    ? 'İmtahan hazırda müəllim tərəfindən deaktiv edilib.'
-                    : `Bugünkü imtahan pəncərəsi (${olympiadStatus?.settings?.window_start}–${olympiadStatus?.settings?.window_end}) bağlanıb.`}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleStartOrResumeExam}
-                  disabled={examLoading}
-                  className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>
-                    {examLoading
-                      ? 'İmtahan Hazırlanır...'
-                      : attemptMeta?.status === 'in_progress'
-                      ? 'İmtahana Davam Et'
-                      : 'İmtahana Başla'}
-                  </span>
-                </button>
-              )}
-            </div>
-          ) : examPhase === 'active' ? (
-            <div className="space-y-4">
-              {/* Top Sticky Control Bar */}
-              <div className="sticky top-2 z-30 bg-[#1f1e1b]/95 backdrop-blur border border-[#3d3a36] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
-                <div className="flex items-center gap-3">
-                  <span className="px-3 py-1 rounded-lg bg-[#312e2b] border border-[#3d3a36] text-xs font-extrabold text-white">
-                    Sual {currentQIndex + 1} / {examQuestions.length}
-                  </span>
-                  <span className="text-xs font-mono text-[#bababa] hidden sm:inline">
-                    {answeredCount}/{examQuestions.length} cavablandırılıb
-                  </span>
-                </div>
+              </div>
 
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`text-[11px] font-mono px-2.5 py-1 rounded-md border ${
-                      saveStatus === 'saving'
-                        ? 'text-amber-300 border-amber-500/40 bg-amber-950/30'
-                        : saveStatus === 'error'
-                        ? 'text-rose-300 border-rose-500/40 bg-rose-950/30'
-                        : 'text-[#95c662] border-[#769656]/40 bg-[#769656]/15'
-                    }`}
-                  >
-                    {saveStatus === 'saving'
-                      ? 'Yadda saxlanır...'
-                      : saveStatus === 'error'
-                      ? 'Yenidən yoxlanılır'
-                      : '✓ Yadda saxlanıldı'}
-                  </span>
-
-                  <div
-                    className={`px-3.5 py-1.5 rounded-xl border font-mono text-base font-black flex items-center gap-1.5 ${
-                      remainingSeconds < 180
-                        ? 'text-rose-300 bg-rose-950/70 border-rose-500/60 animate-pulse'
-                        : 'text-white bg-[#262421] border-[#3d3a36]'
-                    }`}
-                  >
-                    <Clock className="w-4 h-4 text-[#81b64c]" />
-                    <span>{formatMMSS(remainingSeconds)}</span>
+              {/* Seamless Student Exam Flow: Briefing -> Active Exam -> Summary */}
+              {examPhase === 'briefing' && (
+                <div className="max-w-3xl mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-6 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3d3a36] pb-4">
+                    <h2 className="text-xl font-black text-white">
+                      {olympiadStatus?.settings?.title ||
+                        'Respublika Məktəblərarası İnformatika Olimpiadası'}
+                    </h2>
+                    <span className="px-3 py-1 rounded-lg bg-[#262421] border border-[#3d3a36] text-xs font-mono text-[#95c662]">
+                      Bakı vaxtı: {olympiadStatus?.serverTimeBaku || '--:--'}
+                    </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmModal(true)}
-                    disabled={isSubmittingExam}
-                    className="px-4 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
-                  >
-                    ✓ İmtahanı Bitir
-                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
+                      <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
+                        İmtahan Pəncərəsi
+                      </span>
+                      <span className="text-base font-black text-white font-mono">
+                        {olympiadStatus?.settings?.window_start || '10:00'} –{' '}
+                        {olympiadStatus?.settings?.window_end || '18:00'}
+                      </span>
+                    </div>
+                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
+                      <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
+                        Müddət
+                      </span>
+                      <span className="text-base font-black text-white font-mono">
+                        {olympiadStatus?.settings?.duration_minutes || 60} Dəqiqə
+                      </span>
+                    </div>
+                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
+                      <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
+                        Sual Sayı
+                      </span>
+                      <span className="text-base font-black text-[#95c662] font-mono">
+                        {olympiadStatus?.questionCount ?? '—'} Sual
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 space-y-2 text-xs text-[#bababa]">
+                    <div className="font-extrabold text-white uppercase tracking-wider">
+                      İmtahan Qaydaları
+                    </div>
+                    <ul className="list-disc pl-5 space-y-1">
+                      <li>Hər şagird UTİS kodu ilə yalnız 1 dəfə imtahanda iştirak edə bilər.</li>
+                      <li>
+                        Cavablarınız avtomatik yadda saxlanılır; səhifə yenilənsə də davam edə
+                        bilərsiniz.
+                      </li>
+                      <li>
+                        Taymer 00:00 olduqda və ya pəncərə bağlandıqda imtahan avtomatik
+                        təsdiqlənir.
+                      </li>
+                    </ul>
+                  </div>
+
+                  {examError && (
+                    <div className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-bold">
+                      {examError}
+                    </div>
+                  )}
+
+                  {attemptMeta && attemptMeta.status !== 'in_progress' ? (
+                    <button
+                      type="button"
+                      onClick={() => handleStartOrResumeExam()}
+                      disabled={examLoading}
+                      className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
+                    >
+                      {examLoading ? 'Yüklənir...' : '📊 Yekun Nəticəmi Göstər'}
+                    </button>
+                  ) : olympiadStatus?.windowState === 'before_window' &&
+                    attemptMeta?.status !== 'in_progress' ? (
+                    <div className="bg-[#1f1e1b] border border-amber-500/40 rounded-xl p-5 text-center space-y-2">
+                      <span className="text-xs font-bold text-amber-300 uppercase tracking-wider block">
+                        İmtahan Pəncərəsinin Açılmasına Qalan Vaxt
+                      </span>
+                      <span className="text-3xl font-black font-mono text-white block">
+                        {formatMMSS(untilStartSeconds)}
+                      </span>
+                    </div>
+                  ) : (olympiadStatus?.windowState === 'after_window' ||
+                      olympiadStatus?.windowState === 'inactive') &&
+                    attemptMeta?.status !== 'in_progress' ? (
+                    <div className="bg-rose-950/40 border border-rose-500/40 rounded-xl p-5 text-center text-sm font-bold text-rose-200">
+                      {olympiadStatus?.windowState === 'inactive'
+                        ? 'İmtahan hazırda müəllim tərəfindən deaktiv edilib.'
+                        : `Bugünkü imtahan pəncərəsi (${olympiadStatus?.settings?.window_start}–${olympiadStatus?.settings?.window_end}) bağlanıb.`}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleStartOrResumeExam()}
+                      disabled={examLoading}
+                      className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>
+                        {examLoading
+                          ? 'İmtahan Hazırlanır...'
+                          : attemptMeta?.status === 'in_progress'
+                          ? 'İmtahana Davam Et'
+                          : 'İmtahana Başla'}
+                      </span>
+                    </button>
+                  )}
                 </div>
-              </div>
+              )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* Main Question Card */}
-                <div className="lg:col-span-8 bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-lg">
-                  {activeQuestion && (
-                    <>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d3a36] pb-3">
-                        <span className="px-2.5 py-1 rounded-md bg-[#262421] border border-[#3d3a36] text-xs font-bold text-[#95c662]">
-                          {activeQuestion.topic || 'Alqoritmlər'}
-                        </span>
-                        <span className="text-xs font-mono font-bold text-amber-300">
-                          {activeQuestion.points} Bal
-                        </span>
+              {examPhase === 'active' && (
+                <div className="space-y-4">
+                  {/* Top Sticky Control Bar */}
+                  <div className="sticky top-2 z-30 bg-[#1f1e1b]/95 backdrop-blur border border-[#3d3a36] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+                    <div className="flex items-center gap-3">
+                      <span className="px-3 py-1 rounded-lg bg-[#312e2b] border border-[#3d3a36] text-xs font-extrabold text-white">
+                        Sual {currentQIndex + 1} / {examQuestions.length}
+                      </span>
+                      <span className="text-xs font-mono text-[#bababa] hidden sm:inline">
+                        {answeredCount}/{examQuestions.length} cavablandırılıb
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`text-[11px] font-mono px-2.5 py-1 rounded-md border ${
+                          saveStatus === 'saving'
+                            ? 'text-amber-300 border-amber-500/40 bg-amber-950/30'
+                            : saveStatus === 'error'
+                            ? 'text-rose-300 border-rose-500/40 bg-rose-950/30'
+                            : 'text-[#95c662] border-[#769656]/40 bg-[#769656]/15'
+                        }`}
+                      >
+                        {saveStatus === 'saving'
+                          ? 'Yadda saxlanır...'
+                          : saveStatus === 'error'
+                          ? 'Yenidən yoxlanılır'
+                          : '✓ Yadda saxlanıldı'}
+                      </span>
+
+                      <div
+                        className={`px-3.5 py-1.5 rounded-xl border font-mono text-base font-black flex items-center gap-1.5 ${
+                          remainingSeconds < 180
+                            ? 'text-rose-300 bg-rose-950/70 border-rose-500/60 animate-pulse'
+                            : 'text-white bg-[#262421] border-[#3d3a36]'
+                        }`}
+                      >
+                        <Clock className="w-4 h-4 text-[#81b64c]" />
+                        <span>{formatMMSS(remainingSeconds)}</span>
                       </div>
 
-                      <div className="text-base font-semibold text-white leading-relaxed whitespace-pre-line">
-                        {activeQuestion.question_text}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmModal(true)}
+                        disabled={isSubmittingExam}
+                        className="px-4 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
+                      >
+                        ✓ İmtahanı Bitir
+                      </button>
+                    </div>
+                  </div>
 
-                      {activeQuestion.code_snippet && (
-                        <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-xl p-4 overflow-x-auto text-xs font-mono">
-                          <code>{renderHighlightedPython(activeQuestion.code_snippet)}</code>
-                        </pre>
-                      )}
-
-                      <div className="space-y-3 pt-2">
-                        {[
-                          { key: 'A', val: activeQuestion.option_a },
-                          { key: 'B', val: activeQuestion.option_b },
-                          { key: 'C', val: activeQuestion.option_c },
-                          { key: 'D', val: activeQuestion.option_d },
-                        ].map((opt) => {
-                          const isSelected = examAnswers[activeQuestion.id] === opt.key;
-                          return (
-                            <button
-                              key={opt.key}
-                              type="button"
-                              onClick={() => handleSelectOption(activeQuestion.id, opt.key)}
-                              className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-center gap-3.5 ${
-                                isSelected
-                                  ? 'bg-[#81b64c]/20 border-[#81b64c] text-white shadow-md'
-                                  : 'bg-[#262421] border-[#3d3a36] hover:border-[#5b564f] text-[#e5e5e5]'
-                              }`}
-                            >
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    {/* Main Question Card */}
+                    <div className="lg:col-span-8 bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-lg">
+                      {activeQuestion && (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d3a36] pb-3">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2.5 py-1 rounded-md bg-[#262421] border border-[#3d3a36] text-xs font-bold text-[#95c662]">
+                                {activeQuestion.topic || 'Alqoritmlər'}
+                              </span>
                               <span
-                                className={`w-8 h-8 rounded-lg font-mono font-black text-sm flex items-center justify-center shrink-0 ${
-                                  isSelected
-                                    ? 'bg-[#81b64c] text-white'
-                                    : 'bg-[#312e2b] text-[#bababa] border border-[#3d3a36]'
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                  activeQuestion.question_type === 'open'
+                                    ? 'bg-sky-950/60 border border-sky-500/40 text-sky-300'
+                                    : 'bg-[#262421] border border-[#3d3a36] text-[#bababa]'
                                 }`}
                               >
-                                {opt.key}
+                                {activeQuestion.question_type === 'open' ? 'Açıq Sual' : 'Qapalı Sual'}
                               </span>
-                              <span className="text-sm font-medium whitespace-pre-wrap">
-                                {opt.val}
-                              </span>
+                            </div>
+                            <span className="text-xs font-mono font-bold text-amber-300">
+                              {activeQuestion.points} Bal
+                            </span>
+                          </div>
+
+                          <div className="text-base font-semibold text-white leading-relaxed whitespace-pre-line">
+                            {activeQuestion.question_text}
+                          </div>
+
+                          {activeQuestion.code_snippet && (
+                            <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-xl p-4 overflow-x-auto text-xs font-mono">
+                              <code>{renderHighlightedPython(activeQuestion.code_snippet)}</code>
+                            </pre>
+                          )}
+
+                          {activeQuestion.question_type === 'open' ? (
+                            <div className="pt-2 space-y-2">
+                              <label className="block text-xs font-bold text-[#bababa]">
+                                Cavabınız (Mətn / Ədəd):
+                              </label>
+                              <input
+                                type="text"
+                                value={examAnswers[activeQuestion.id] || ''}
+                                onChange={(e) =>
+                                  handleOpenAnswerChange(activeQuestion.id, e.target.value)
+                                }
+                                onBlur={handleOpenAnswerBlur}
+                                placeholder="Cavabınızı buraya yazın..."
+                                className="w-full bg-[#262421] border-2 border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3.5 text-sm font-mono text-white focus:outline-none"
+                              />
+                            </div>
+                          ) : (
+                            <div className="space-y-3 pt-2">
+                              {[
+                                { key: 'A', val: activeQuestion.option_a },
+                                { key: 'B', val: activeQuestion.option_b },
+                                { key: 'C', val: activeQuestion.option_c },
+                                { key: 'D', val: activeQuestion.option_d },
+                              ].map((opt) => {
+                                const isSelected = examAnswers[activeQuestion.id] === opt.key;
+                                return (
+                                  <button
+                                    key={opt.key}
+                                    type="button"
+                                    onClick={() => handleSelectOption(activeQuestion.id, opt.key)}
+                                    className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-center gap-3.5 ${
+                                      isSelected
+                                        ? 'bg-[#81b64c]/20 border-[#81b64c] text-white shadow-md'
+                                        : 'bg-[#262421] border-[#3d3a36] hover:border-[#5b564f] text-[#e5e5e5]'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`w-8 h-8 rounded-lg font-mono font-black text-sm flex items-center justify-center shrink-0 ${
+                                        isSelected
+                                          ? 'bg-[#81b64c] text-white'
+                                          : 'bg-[#312e2b] text-[#bababa] border border-[#3d3a36]'
+                                      }`}
+                                    >
+                                      {opt.key}
+                                    </span>
+                                    <span className="text-sm font-medium whitespace-pre-wrap">
+                                      {opt.val}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between pt-4 border-t border-[#3d3a36]">
+                            <button
+                              type="button"
+                              disabled={currentQIndex === 0}
+                              onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
+                              className="px-4 py-2.5 rounded-xl bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-white disabled:opacity-35 flex items-center gap-1.5"
+                            >
+                              <ChevronLeft className="w-4 h-4" />
+                              <span>Əvvəlki</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={currentQIndex >= examQuestions.length - 1}
+                              onClick={() =>
+                                setCurrentQIndex((i) => Math.min(examQuestions.length - 1, i + 1))
+                              }
+                              className="px-4 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-2 border-[#5d8734] text-xs font-extrabold text-white disabled:opacity-35 flex items-center gap-1.5"
+                            >
+                              <span>Növbəti</span>
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Right Question Navigator Grid */}
+                    <div className="lg:col-span-4 bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-5 space-y-4 h-fit">
+                      <div className="flex items-center justify-between border-b border-[#3d3a36] pb-3">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-white">
+                          Sual Naviqatoru
+                        </span>
+                        <span className="text-xs font-mono text-[#95c662]">
+                          {answeredCount}/{examQuestions.length}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-2">
+                        {examQuestions.map((q, idx) => {
+                          const answered = String(examAnswers[q.id] ?? '').trim().length > 0;
+                          const isCurrent = idx === currentQIndex;
+                          return (
+                            <button
+                              key={q.id}
+                              type="button"
+                              onClick={() => setCurrentQIndex(idx)}
+                              className={`py-2.5 rounded-lg font-mono text-xs font-black border transition-all ${
+                                answered
+                                  ? 'bg-[#81b64c] border-[#5d8734] text-white'
+                                  : 'bg-[#262421] border-[#3d3a36] text-[#bababa] hover:text-white'
+                              } ${isCurrent ? 'ring-2 ring-white' : ''}`}
+                            >
+                              {idx + 1}
                             </button>
                           );
                         })}
                       </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-                      <div className="flex items-center justify-between pt-4 border-t border-[#3d3a36]">
-                        <button
-                          type="button"
-                          disabled={currentQIndex === 0}
-                          onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
-                          className="px-4 py-2.5 rounded-xl bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-white disabled:opacity-35 flex items-center gap-1.5"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                          <span>Əvvəlki</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={currentQIndex >= examQuestions.length - 1}
-                          onClick={() =>
-                            setCurrentQIndex((i) => Math.min(examQuestions.length - 1, i + 1))
-                          }
-                          className="px-4 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-2 border-[#5d8734] text-xs font-extrabold text-white disabled:opacity-35 flex items-center gap-1.5"
-                        >
-                          <span>Növbəti</span>
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
+              {examPhase === 'summary' && (
+                <div className="max-w-4xl mx-auto space-y-6">
+                  {examSummary?.attempt && (
+                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-xl">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3d3a36] pb-4">
+                        <h2 className="text-xl font-black text-white">Yekun İmtahan Nəticəsi</h2>
+                        <span className="px-3 py-1.5 rounded-lg bg-[#81b64c]/20 border border-[#81b64c] text-xs font-extrabold text-[#95c662]">
+                          {examSummary.attempt.status === 'timeout' ? 'Vaxt Bitdi' : 'Təsdiqləndi'}
+                        </span>
                       </div>
-                    </>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div className="col-span-2 sm:col-span-1 bg-[#262421] border border-[#81b64c]/60 rounded-xl p-4 text-center">
+                          <span className="text-[11px] uppercase text-[#bababa] block">
+                            Toplam Bal
+                          </span>
+                          <span className="text-2xl font-black text-[#95c662] font-mono">
+                            {examSummary.attempt.score}/{examSummary.attempt.max_score}
+                          </span>
+                        </div>
+                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                          <span className="text-[11px] uppercase text-[#bababa] block">Faiz</span>
+                          <span className="text-2xl font-black text-white font-mono">
+                            {examSummary.attempt.max_score > 0
+                              ? Math.round(
+                                  (examSummary.attempt.score / examSummary.attempt.max_score) * 100
+                                )
+                              : 0}
+                            %
+                          </span>
+                        </div>
+                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                          <span className="text-[11px] uppercase text-[#bababa] block">Düzgün</span>
+                          <span className="text-2xl font-black text-[#81b64c] font-mono">
+                            {examSummary.attempt.correct_count}
+                          </span>
+                        </div>
+                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                          <span className="text-[11px] uppercase text-[#bababa] block">Səhv</span>
+                          <span className="text-2xl font-black text-rose-400 font-mono">
+                            {examSummary.attempt.wrong_count}
+                          </span>
+                        </div>
+                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                          <span className="text-[11px] uppercase text-[#bababa] block">Müddət</span>
+                          <span className="text-sm font-black text-white font-mono mt-1.5 block">
+                            {formatDurationText(examSummary.attempt.duration_seconds)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(examSummary?.review) ? (
+                    <div className="space-y-3">
+                      {examSummary.review.map((item, idx) => {
+                        const expectedVal =
+                          item.question_type === 'open' ? item.correct_answer : item.correct_option;
+                        return (
+                          <div
+                            key={item.id}
+                            className={`bg-[#312e2b] border rounded-2xl p-5 space-y-3 ${
+                              item.is_correct
+                                ? 'border-[#81b64c]/60'
+                                : item.chosen_option
+                                ? 'border-rose-500/50'
+                                : 'border-[#3d3a36]'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold text-white">
+                                Sual #{idx + 1} • {item.topic} (
+                                {item.question_type === 'open' ? 'Açıq' : 'Qapalı'})
+                              </span>
+                              {item.is_correct ? (
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#95c662]">
+                                  <CheckCircle2 className="w-4 h-4" /> +{item.points} bal (
+                                  {item.chosen_option})
+                                </span>
+                              ) : item.chosen_option ? (
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-400">
+                                  <XCircle className="w-4 h-4" /> Səhv ({item.chosen_option} →
+                                  Düzgün: {expectedVal})
+                                </span>
+                              ) : (
+                                <span className="text-xs font-mono text-[#bababa]">
+                                  Boş (Düzgün: {expectedVal})
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-sm text-white">{item.question_text}</p>
+                            {item.code_snippet && (
+                              <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-lg p-3 overflow-x-auto text-xs font-mono">
+                                <code>{renderHighlightedPython(item.code_snippet)}</code>
+                              </pre>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 text-center text-xs text-[#bababa]">
+                      Cavabların təfərrüatlı yoxlanışı müəllim tərəfindən elan ediləcək.
+                    </div>
                   )}
                 </div>
+              )}
 
-                {/* Right Question Navigator Grid */}
-                <div className="lg:col-span-4 bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-5 space-y-4 h-fit">
-                  <div className="flex items-center justify-between border-b border-[#3d3a36] pb-3">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-white">
-                      Sual Naviqatoru
-                    </span>
-                    <span className="text-xs font-mono text-[#95c662]">
-                      {answeredCount}/{examQuestions.length}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-5 gap-2">
-                    {examQuestions.map((q, idx) => {
-                      const answered = Boolean(examAnswers[q.id]);
-                      const isCurrent = idx === currentQIndex;
-                      return (
-                        <button
-                          key={q.id}
-                          type="button"
-                          onClick={() => setCurrentQIndex(idx)}
-                          className={`py-2.5 rounded-lg font-mono text-xs font-black border transition-all ${
-                            answered
-                              ? 'bg-[#81b64c] border-[#5d8734] text-white'
-                              : 'bg-[#262421] border-[#3d3a36] text-[#bababa] hover:text-white'
-                          } ${isCurrent ? 'ring-2 ring-white' : ''}`}
-                        >
-                          {idx + 1}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Post-Exam Summary Screen */
-            <div className="max-w-4xl mx-auto space-y-6">
-              {examSummary?.attempt && (
-                <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-xl">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3d3a36] pb-4">
-                    <div>
-                      <h2 className="text-xl font-black text-white">Yekun İmtahan Nəticəsi</h2>
-                      <span className="text-xs font-mono text-[#bababa]">
-                        {student.first_name} {student.last_name} • UTİS: {student.utis_code}
-                      </span>
-                    </div>
-                    <span className="px-3 py-1.5 rounded-lg bg-[#81b64c]/20 border border-[#81b64c] text-xs font-extrabold text-[#95c662]">
-                      {examSummary.attempt.status === 'timeout' ? 'Vaxt Bitdi' : 'Təsdiqləndi'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                    <div className="col-span-2 sm:col-span-1 bg-[#262421] border border-[#81b64c]/60 rounded-xl p-4 text-center">
-                      <span className="text-[11px] uppercase text-[#bababa] block">Toplam Bal</span>
-                      <span className="text-2xl font-black text-[#95c662] font-mono">
-                        {examSummary.attempt.score}/{examSummary.attempt.max_score}
-                      </span>
-                    </div>
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
-                      <span className="text-[11px] uppercase text-[#bababa] block">Faiz</span>
-                      <span className="text-2xl font-black text-white font-mono">
-                        {examSummary.attempt.max_score > 0
-                          ? Math.round(
-                              (examSummary.attempt.score / examSummary.attempt.max_score) * 100
-                            )
-                          : 0}
-                        %
-                      </span>
-                    </div>
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
-                      <span className="text-[11px] uppercase text-[#bababa] block">Düzgün</span>
-                      <span className="text-2xl font-black text-[#81b64c] font-mono">
-                        {examSummary.attempt.correct_count}
-                      </span>
-                    </div>
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
-                      <span className="text-[11px] uppercase text-[#bababa] block">Səhv</span>
-                      <span className="text-2xl font-black text-rose-400 font-mono">
-                        {examSummary.attempt.wrong_count}
-                      </span>
-                    </div>
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
-                      <span className="text-[11px] uppercase text-[#bababa] block">Müddət</span>
-                      <span className="text-sm font-black text-white font-mono mt-1.5 block">
-                        {formatDurationText(examSummary.attempt.duration_seconds)}
-                      </span>
+              {/* Early Submit Confirmation Modal */}
+              {showConfirmModal && (
+                <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+                    <h3 className="text-lg font-black text-white">
+                      İmtahanı Bitirmək İstəyirsiniz?
+                    </h3>
+                    <p className="text-xs text-[#bababa] leading-relaxed">
+                      Cavablandırılmış suallar:{' '}
+                      <strong className="text-[#95c662]">
+                        {answeredCount} / {examQuestions.length}
+                      </strong>
+                      . Təsdiqlədikdən sonra cavabları dəyişmək mümkün olmayacaq.
+                    </p>
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmModal(false)}
+                        className="px-4 py-2.5 rounded-xl bg-[#262421] border border-[#3d3a36] text-xs font-bold text-white"
+                      >
+                        Geri Qayıt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleFinalSubmit('manual')}
+                        disabled={isSubmittingExam}
+                        className="px-5 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-xs font-extrabold text-white"
+                      >
+                        {isSubmittingExam ? 'Göndərilir...' : 'Bəli, Təsdiqlə'}
+                      </button>
                     </div>
                   </div>
                 </div>
               )}
-
-              {Array.isArray(examSummary?.review) ? (
-                <div className="space-y-3">
-                  {examSummary.review.map((item, idx) => (
-                    <div
-                      key={item.id}
-                      className={`bg-[#312e2b] border rounded-2xl p-5 space-y-3 ${
-                        item.is_correct
-                          ? 'border-[#81b64c]/60'
-                          : item.chosen_option
-                          ? 'border-rose-500/50'
-                          : 'border-[#3d3a36]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-white">
-                          Sual #{idx + 1} • {item.topic}
-                        </span>
-                        {item.is_correct ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#95c662]">
-                            <CheckCircle2 className="w-4 h-4" /> +{item.points} bal
-                          </span>
-                        ) : item.chosen_option ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-400">
-                            <XCircle className="w-4 h-4" /> Səhv ({item.chosen_option} → Düzgün:{' '}
-                            {item.correct_option})
-                          </span>
-                        ) : (
-                          <span className="text-xs font-mono text-[#bababa]">
-                            Boş (Düzgün: {item.correct_option})
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm text-white">{item.question_text}</p>
-                      {item.code_snippet && (
-                        <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-lg p-3 overflow-x-auto text-xs font-mono">
-                          <code>{renderHighlightedPython(item.code_snippet)}</code>
-                        </pre>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 text-center text-xs text-[#bababa]">
-                  Cavabların təfərrüatlı yoxlanışı müəllim tərəfindən elan ediləcək.
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Early Submit Confirmation Modal */}
-          {showConfirmModal && (
-            <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-                <h3 className="text-lg font-black text-white">İmtahanı Bitirmək İstəyirsiniz?</h3>
-                <p className="text-xs text-[#bababa] leading-relaxed">
-                  Cavablandırılmış suallar:{' '}
-                  <strong className="text-[#95c662]">
-                    {answeredCount} / {examQuestions.length}
-                  </strong>
-                  . Təsdiqlədikdən sonra cavabları dəyişmək mümkün olmayacaq.
-                </p>
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmModal(false)}
-                    className="px-4 py-2.5 rounded-xl bg-[#262421] border border-[#3d3a36] text-xs font-bold text-white"
-                  >
-                    Geri Qayıt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleFinalSubmit('manual')}
-                    disabled={isSubmittingExam}
-                    className="px-5 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-xs font-extrabold text-white"
-                  >
-                    {isSubmittingExam ? 'Göndərilir...' : 'Bəli, Təsdiqlə'}
-                  </button>
-                </div>
-              </div>
             </div>
           )}
         </div>
       )}
 
       {/* =====================================================================
-          TAB 3: MÜƏLLİM İDARƏETMƏ VƏ ANALİTİKA PANELİ
+          TAB 2: MÜƏLLİM İDARƏETMƏ VƏ ANALİTİKA PANELİ (Email + Password Auth)
       ====================================================================== */}
       {activeSubTab === 'admin' && (
         <div>
-          {!adminUnlocked ? (
-            <div className="max-w-md mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-4 shadow-xl">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c]">
-                  <Shield className="w-5 h-5" />
-                </div>
-                <h2 className="text-lg font-black text-white">Müəllim Girişi</h2>
+          {!teacher ? (
+            <div className="max-w-lg mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-xl">
+              <div className="grid grid-cols-2 gap-2 bg-[#1f1e1b] p-1.5 rounded-xl border border-[#3d3a36]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTeacherAuthMode('login');
+                    setTeacherAuthError('');
+                  }}
+                  className={`py-2.5 rounded-lg text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                    teacherAuthMode === 'login'
+                      ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
+                      : 'text-[#bababa] hover:text-white'
+                  }`}
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>Müəllim Girişi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTeacherAuthMode('register');
+                    setTeacherAuthError('');
+                  }}
+                  className={`py-2.5 rounded-lg text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                    teacherAuthMode === 'register'
+                      ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
+                      : 'text-[#bababa] hover:text-white'
+                  }`}
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Yeni Müəllim Qeydiyyatı</span>
+                </button>
               </div>
 
-              {adminAuthError && (
-                <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-bold">
-                  {adminAuthError}
+              {teacherAuthError && (
+                <div className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{teacherAuthError}</span>
                 </div>
               )}
 
-              <form onSubmit={handleAdminLogin} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#bababa] mb-1.5">
-                    İdarəçi Şifrəsi
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={adminPwInput}
-                    onChange={(e) => setAdminPwInput(e.target.value)}
-                    placeholder="••••••"
-                    className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
-                >
-                  Panelə Daxil Ol
-                </button>
-              </form>
+              {teacherAuthMode === 'login' ? (
+                <form onSubmit={handleTeacherLogin} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-[#bababa] mb-1.5">Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={teacherLoginForm.email}
+                      onChange={(e) =>
+                        setTeacherLoginForm({ ...teacherLoginForm, email: e.target.value })
+                      }
+                      placeholder="muellim@mekteb.edu.az"
+                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#bababa] mb-1.5">Şifrə</label>
+                    <input
+                      type="password"
+                      required
+                      value={teacherLoginForm.password}
+                      onChange={(e) =>
+                        setTeacherLoginForm({ ...teacherLoginForm, password: e.target.value })
+                      }
+                      placeholder="••••••"
+                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={teacherAuthLoading}
+                    className="w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white disabled:opacity-50"
+                  >
+                    {teacherAuthLoading ? 'Yoxlanılır...' : 'Panelə Daxil Ol'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleTeacherRegister} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#bababa] mb-1.5">Ad *</label>
+                      <input
+                        type="text"
+                        required
+                        value={teacherRegForm.first_name}
+                        onChange={(e) =>
+                          setTeacherRegForm({ ...teacherRegForm, first_name: e.target.value })
+                        }
+                        placeholder="Kamran"
+                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#bababa] mb-1.5">
+                        Soyad *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={teacherRegForm.last_name}
+                        onChange={(e) =>
+                          setTeacherRegForm({ ...teacherRegForm, last_name: e.target.value })
+                        }
+                        placeholder="Həsənov"
+                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#bababa] mb-1.5">
+                      Məktəb / Qurum *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={teacherRegForm.school}
+                      onChange={(e) =>
+                        setTeacherRegForm({ ...teacherRegForm, school: e.target.value })
+                      }
+                      placeholder="Bakı 20 nömrəli məktəb-lisey"
+                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#bababa] mb-1.5">Email *</label>
+                    <input
+                      type="email"
+                      required
+                      value={teacherRegForm.email}
+                      onChange={(e) =>
+                        setTeacherRegForm({ ...teacherRegForm, email: e.target.value })
+                      }
+                      placeholder="muellim@mekteb.edu.az"
+                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#bababa] mb-1.5">
+                      Şifrə (min. 4 simvol) *
+                    </label>
+                    <input
+                      type="password"
+                      minLength={4}
+                      required
+                      value={teacherRegForm.password}
+                      onChange={(e) =>
+                        setTeacherRegForm({ ...teacherRegForm, password: e.target.value })
+                      }
+                      placeholder="••••••"
+                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={teacherAuthLoading}
+                    className="w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white disabled:opacity-50"
+                  >
+                    {teacherAuthLoading ? 'Qeydiyyat Aparılır...' : 'Müəllim Hesabı Yarat'}
+                  </button>
+                </form>
+              )}
             </div>
           ) : (
             <div className="space-y-6">
+              {/* Logged-in Teacher Header Bar */}
+              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#81b64c]/20 border border-[#81b64c]/50 flex items-center justify-center text-[#95c662]">
+                    <Shield className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-extrabold text-white">
+                      {teacher.first_name} {teacher.last_name}
+                    </div>
+                    <div className="text-[11px] font-mono text-[#bababa]">
+                      {teacher.school} • {teacher.email}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleTeacherLogout}
+                  className="px-3.5 py-2 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-rose-400 flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Çıxış</span>
+                </button>
+              </div>
+
               {adminSchemaMissing && (
                 <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-500/50 text-amber-200 text-xs font-semibold">
                   Qeyd: Supabase bazasında Olympiad cədvəlləri hələ yaradılmadığı üçün müvəqqəti yaddaş rejimi işləyir. Daimi saxlanma üçün{' '}
@@ -1628,7 +1876,7 @@ export default function OlympiadView() {
                 </div>
               )}
 
-              {/* Sub-view Switcher */}
+              {/* Sub-view Switcher + Excel Button */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 bg-[#1f1e1b] border border-[#3d3a36] p-1 rounded-xl">
                   <button
@@ -1658,7 +1906,7 @@ export default function OlympiadView() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => loadAdminBundle(adminPassword)}
+                    onClick={() => loadAdminBundle(teacherToken)}
                     className="px-3.5 py-2.5 rounded-xl bg-[#312e2b] hover:bg-[#3b3733] border border-[#3d3a36] text-xs font-bold text-white flex items-center gap-1.5"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
@@ -1801,7 +2049,7 @@ export default function OlympiadView() {
                     </div>
                   </form>
 
-                  {/* Question Editor + Live Preview */}
+                  {/* Question Editor (Closed & Open Support) + Live Preview */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     <form
                       onSubmit={handleSaveQuestion}
@@ -1809,7 +2057,7 @@ export default function OlympiadView() {
                     >
                       <div className="flex items-center justify-between border-b border-[#3d3a36] pb-3">
                         <h3 className="text-base font-black text-white">
-                          {questionDraft.id ? 'Sualı Redaktə Et' : 'Yeni ABCD Sual Əlavə Et'}
+                          {questionDraft.id ? 'Sualı Redaktə Et' : 'Yeni Sual Əlavə Et'}
                         </h3>
                         {questionDraft.id && (
                           <button
@@ -1823,6 +2071,47 @@ export default function OlympiadView() {
                           </button>
                         )}
                       </div>
+
+                      {/* Question Type Toggle: Qapalı (ABCD) vs Açıq (Yazılı) */}
+                      <div>
+                        <span className="block text-xs font-bold text-[#bababa] mb-1.5">
+                          Sual Tipi
+                        </span>
+                        <div className="grid grid-cols-2 gap-2 bg-[#1f1e1b] p-1 rounded-xl border border-[#3d3a36]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQuestionDraft({ ...questionDraft, question_type: 'closed' })
+                            }
+                            className={`py-2 px-3 rounded-lg text-xs font-extrabold transition-all ${
+                              questionDraft.question_type !== 'open'
+                                ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
+                                : 'text-[#bababa] hover:text-white'
+                            }`}
+                          >
+                            Qapalı Sual (A / B / C / D)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQuestionDraft({ ...questionDraft, question_type: 'open' })
+                            }
+                            className={`py-2 px-3 rounded-lg text-xs font-extrabold transition-all ${
+                              questionDraft.question_type === 'open'
+                                ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
+                                : 'text-[#bababa] hover:text-white'
+                            }`}
+                          >
+                            Açıq Sual (Yazılı Cavab)
+                          </button>
+                        </div>
+                      </div>
+
+                      {questionError && (
+                        <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-bold">
+                          {questionError}
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-3 gap-3">
                         <div>
@@ -1856,9 +2145,7 @@ export default function OlympiadView() {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-[#bababa] mb-1">
-                            Bal
-                          </label>
+                          <label className="block text-xs font-bold text-[#bababa] mb-1">Bal</label>
                           <input
                             type="number"
                             min={1}
@@ -1905,49 +2192,74 @@ export default function OlympiadView() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {['A', 'B', 'C', 'D'].map((opt) => {
-                          const field = `option_${opt.toLowerCase()}`;
-                          return (
-                            <div key={opt}>
-                              <label className="block text-xs font-bold text-[#bababa] mb-1">
-                                Variant {opt} *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                value={questionDraft[field]}
-                                onChange={(e) =>
-                                  setQuestionDraft({ ...questionDraft, [field]: e.target.value })
-                                }
-                                className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-[#bababa]">Düzgün Cavab:</span>
-                          {['A', 'B', 'C', 'D'].map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() =>
-                                setQuestionDraft({ ...questionDraft, correct_option: opt })
-                              }
-                              className={`w-9 h-9 rounded-lg font-mono text-xs font-black border ${
-                                questionDraft.correct_option === opt
-                                  ? 'bg-[#81b64c] border-[#5d8734] text-white'
-                                  : 'bg-[#262421] border-[#3d3a36] text-[#bababa]'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
+                      {questionDraft.question_type === 'open' ? (
+                        <div>
+                          <label className="block text-xs font-bold text-[#bababa] mb-1">
+                            Düzgün Cavab (Açıq Mətn / Ədəd) *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={questionDraft.correct_answer}
+                            onChange={(e) =>
+                              setQuestionDraft({ ...questionDraft, correct_answer: e.target.value })
+                            }
+                            placeholder="Məs: 42|42.0"
+                            className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#95c662]"
+                          />
+                          <p className="text-[11px] text-[#bababa] mt-1">
+                            Bir neçə qəbul edilən cavab variantını <code className="text-white">|</code> işarəsi ilə ayıra bilərsiniz (məs: <code className="text-white">42|42.0</code>).
+                          </p>
                         </div>
+                      ) : (
+                        <>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {['A', 'B', 'C', 'D'].map((opt) => {
+                              const field = `option_${opt.toLowerCase()}`;
+                              return (
+                                <div key={opt}>
+                                  <label className="block text-xs font-bold text-[#bababa] mb-1">
+                                    Variant {opt} *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={questionDraft[field]}
+                                    onChange={(e) =>
+                                      setQuestionDraft({ ...questionDraft, [field]: e.target.value })
+                                    }
+                                    className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
 
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold text-[#bababa]">
+                              Düzgün Cavab (A/B/C/D):
+                            </span>
+                            {['A', 'B', 'C', 'D'].map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() =>
+                                  setQuestionDraft({ ...questionDraft, correct_option: opt })
+                                }
+                                className={`w-9 h-9 rounded-lg font-mono text-xs font-black border ${
+                                  questionDraft.correct_option === opt
+                                    ? 'bg-[#81b64c] border-[#5d8734] text-white'
+                                    : 'bg-[#262421] border-[#3d3a36] text-[#bababa]'
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+
+                      <div className="flex justify-end pt-2">
                         <button
                           type="submit"
                           disabled={questionSaving}
@@ -1962,8 +2274,13 @@ export default function OlympiadView() {
                     {/* Live Preview + Existing Questions List */}
                     <div className="lg:col-span-5 space-y-4">
                       <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-5 space-y-3">
-                        <div className="text-xs font-extrabold uppercase tracking-wider text-[#95c662]">
-                          Canlı Önizləmə
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold uppercase tracking-wider text-[#95c662]">
+                            Canlı Önizləmə
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-[#262421] border border-[#3d3a36] text-[10px] font-bold text-[#bababa]">
+                            {questionDraft.question_type === 'open' ? 'Açıq Sual' : 'Qapalı Sual'}
+                          </span>
                         </div>
                         <p className="text-sm font-semibold text-white whitespace-pre-line">
                           {questionDraft.question_text || 'Sual mətni burada görünəcək...'}
@@ -1972,6 +2289,23 @@ export default function OlympiadView() {
                           <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-lg p-3 overflow-x-auto text-xs font-mono">
                             <code>{renderHighlightedPython(questionDraft.code_snippet)}</code>
                           </pre>
+                        )}
+                        {questionDraft.question_type === 'open' ? (
+                          <div className="bg-[#262421] border border-[#3d3a36] rounded-lg px-3 py-2 text-xs font-mono text-[#6e6b66]">
+                            Cavabınızı buraya yazın...
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                            {['A', 'B', 'C', 'D'].map((opt) => (
+                              <div
+                                key={opt}
+                                className="bg-[#262421] border border-[#3d3a36] rounded-lg px-2.5 py-1.5 text-[#bababa] truncate"
+                              >
+                                <strong className="text-white">{opt}:</strong>{' '}
+                                {questionDraft[`option_${opt.toLowerCase()}`] || '—'}
+                              </div>
+                            ))}
+                          </div>
                         )}
                       </div>
 
@@ -1982,51 +2316,68 @@ export default function OlympiadView() {
                           </span>
                         </div>
                         <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-                          {adminQuestions.map((q, idx) => (
-                            <div
-                              key={q.id}
-                              className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 flex items-center justify-between gap-2"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-white truncate">
-                                  #{idx + 1}. {q.question_text}
+                          {adminQuestions.map((q, idx) => {
+                            const isOpen = q.question_type === 'open';
+                            return (
+                              <div
+                                key={q.id}
+                                className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                                        isOpen
+                                          ? 'bg-sky-950/70 text-sky-300 border border-sky-500/40'
+                                          : 'bg-[#312e2b] text-[#95c662] border border-[#3d3a36]'
+                                      }`}
+                                    >
+                                      {isOpen ? 'Açıq' : 'Qapalı'}
+                                    </span>
+                                    <span className="text-xs font-bold text-white truncate">
+                                      #{idx + 1}. {q.question_text}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] font-mono text-[#bababa] mt-1">
+                                    {q.topic} • {q.points} bal • Düzgün:{' '}
+                                    {isOpen ? q.correct_answer : q.correct_option}
+                                  </div>
                                 </div>
-                                <div className="text-[10px] font-mono text-[#bababa] mt-0.5">
-                                  {q.topic} • {q.points} bal • Düzgün: {q.correct_option}
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setQuestionDraft({
+                                        id: q.id,
+                                        order_index: q.order_index || idx + 1,
+                                        question_type: isOpen ? 'open' : 'closed',
+                                        topic: q.topic || 'Alqoritmlər',
+                                        points: q.points || 10,
+                                        question_text: q.question_text || '',
+                                        code_snippet: q.code_snippet || '',
+                                        option_a: q.option_a || '',
+                                        option_b: q.option_b || '',
+                                        option_c: q.option_c || '',
+                                        option_d: q.option_d || '',
+                                        correct_option: q.correct_option || 'A',
+                                        correct_answer: q.correct_answer || '',
+                                      })
+                                    }
+                                    className="p-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] text-[#bababa] hover:text-white"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteQuestion(q.id)}
+                                    className="p-1.5 rounded-lg bg-[#312e2b] hover:bg-rose-950/60 text-[#bababa] hover:text-rose-400"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setQuestionDraft({
-                                      id: q.id,
-                                      order_index: q.order_index || idx + 1,
-                                      topic: q.topic || 'Alqoritmlər',
-                                      points: q.points || 10,
-                                      question_text: q.question_text || '',
-                                      code_snippet: q.code_snippet || '',
-                                      option_a: q.option_a || '',
-                                      option_b: q.option_b || '',
-                                      option_c: q.option_c || '',
-                                      option_d: q.option_d || '',
-                                      correct_option: q.correct_option || 'A',
-                                    })
-                                  }
-                                  className="p-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] text-[#bababa] hover:text-white"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteQuestion(q.id)}
-                                  className="p-1.5 rounded-lg bg-[#312e2b] hover:bg-rose-950/60 text-[#bababa] hover:text-rose-400"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
@@ -2037,7 +2388,6 @@ export default function OlympiadView() {
               {/* SUB-VIEW B: LIVE RESULTS & ANALYTICS TABLE */}
               {adminSubView === 'analytics' && (
                 <div className="space-y-5">
-                  {/* KPI Cards */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4">
                       <span className="text-xs font-bold text-[#bababa] block">
@@ -2243,8 +2593,17 @@ export default function OlympiadView() {
 
                 <div className="p-5 overflow-y-auto space-y-2.5">
                   {adminQuestions.map((q, idx) => {
-                    const chosen = selectedStudentRecord.answers?.[q.id] || null;
-                    const isRight = Boolean(chosen && chosen === q.correct_option);
+                    const isOpen = q.question_type === 'open';
+                    const chosen = String(selectedStudentRecord.answers?.[q.id] ?? '').trim();
+                    const isRight = isOpen
+                      ? isOpenAnswerMatched(chosen, q.correct_answer)
+                      : Boolean(
+                          chosen &&
+                            chosen.toUpperCase() ===
+                              String(q.correct_option || '').trim().toUpperCase()
+                        );
+                    const expectedLabel = isOpen ? q.correct_answer : q.correct_option;
+
                     return (
                       <div
                         key={q.id}
@@ -2252,10 +2611,10 @@ export default function OlympiadView() {
                       >
                         <div className="min-w-0">
                           <span className="font-bold text-white block truncate">
-                            Sual #{idx + 1}: {q.question_text}
+                            Sual #{idx + 1} ({isOpen ? 'Açıq' : 'Qapalı'}): {q.question_text}
                           </span>
                           <span className="text-[11px] font-mono text-[#bababa]">
-                            Düzgün cavab: {q.correct_option}
+                            Düzgün cavab: {expectedLabel}
                           </span>
                         </div>
                         <span

@@ -29,6 +29,16 @@ function round1(val) {
   return Number((Number(val) || 0).toFixed(1));
 }
 
+function isOpenMatch(studentAnswer, expectedSpec) {
+  const norm = String(studentAnswer ?? '').trim().toLowerCase();
+  if (!norm) return false;
+  const variants = String(expectedSpec ?? '')
+    .split('|')
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  return variants.includes(norm);
+}
+
 function autoFitColumns(rows, minWidth = 10, maxWidth = 42) {
   if (!rows || rows.length === 0) return [];
   const keys = Object.keys(rows[0]);
@@ -46,7 +56,6 @@ function appendConfiguredSheet(wb, sheetName, rows) {
   const safeRows = rows.length > 0 ? rows : [{ Məlumat: 'Məlumat yoxdur' }];
   const ws = XLSX.utils.json_to_sheet(safeRows);
   ws['!cols'] = autoFitColumns(safeRows);
-  // Excel tab names cannot exceed 31 chars
   const safeName = sheetName.slice(0, 31);
   XLSX.utils.book_append_sheet(wb, ws, safeName);
 }
@@ -63,7 +72,6 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     return (a.durationSeconds || 0) - (b.durationSeconds || 0);
   });
 
-  // Top-100 IDs set (from finished participants)
   const top100StudentIds = new Set(
     sortedRecords
       .filter((r) => r.status === 'submitted' || r.status === 'timeout')
@@ -71,9 +79,7 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
       .map((r) => r.student.id)
   );
 
-  // ---------------------------------------------------------------------------
   // Sheet 1: Ümumi Nəticələr
-  // ---------------------------------------------------------------------------
   const sheet1Rows = sortedRecords.map((r, idx) => {
     const st = r.student || {};
     const att = r.attempt || {};
@@ -103,28 +109,17 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     };
   });
 
-  // ---------------------------------------------------------------------------
   // Sheet 2: Şəhər və Rayon Statistikası
-  // ---------------------------------------------------------------------------
   const cityMap = new Map();
   for (const r of sortedRecords) {
     const city = r.student?.city || 'Digər';
     if (!cityMap.has(city)) {
-      cityMap.set(city, {
-        city,
-        participants: [],
-        finished: [],
-        top100Count: 0,
-      });
+      cityMap.set(city, { city, participants: [], finished: [], top100Count: 0 });
     }
     const entry = cityMap.get(city);
     entry.participants.push(r);
-    if (r.status === 'submitted' || r.status === 'timeout') {
-      entry.finished.push(r);
-    }
-    if (top100StudentIds.has(r.student?.id)) {
-      entry.top100Count += 1;
-    }
+    if (r.status === 'submitted' || r.status === 'timeout') entry.finished.push(r);
+    if (top100StudentIds.has(r.student?.id)) entry.top100Count += 1;
   }
 
   const sheet2Rows = Array.from(cityMap.values())
@@ -132,25 +127,19 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
       const sample = c.finished.length > 0 ? c.finished : c.participants;
       const scores = sample.map((x) => x.score);
       const pcts = sample.map((x) => (x.maxScore > 0 ? (x.score / x.maxScore) * 100 : 0));
-      const avgScore = scores.length ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-      const maxScore = scores.length ? Math.max(...scores) : 0;
-      const minScore = scores.length ? Math.min(...scores) : 0;
-      const avgPct = pcts.length ? round1(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
       return {
         'Şəhər/Rayon': c.city,
         'İştirakçı Sayı': c.participants.length,
-        'Orta Bal': avgScore,
-        'Maksimum Bal': maxScore,
-        'Minimum Bal': minScore,
-        'Orta Nəticə (%)': avgPct,
+        'Orta Bal': scores.length ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : 0,
+        'Maksimum Bal': scores.length ? Math.max(...scores) : 0,
+        'Minimum Bal': scores.length ? Math.min(...scores) : 0,
+        'Orta Nəticə (%)': pcts.length ? round1(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0,
         'İlk 100-lükdə Sayı': c.top100Count,
       };
     })
     .sort((a, b) => b['Orta Bal'] - a['Orta Bal']);
 
-  // ---------------------------------------------------------------------------
   // Sheet 3: Məktəblər üzrə Reytinq
-  // ---------------------------------------------------------------------------
   const schoolMap = new Map();
   for (const r of sortedRecords) {
     const city = r.student?.city || 'Digər';
@@ -161,12 +150,10 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     }
     const entry = schoolMap.get(key);
     entry.participants.push(r);
-    if (r.status === 'submitted' || r.status === 'timeout') {
-      entry.finished.push(r);
-    }
+    if (r.status === 'submitted' || r.status === 'timeout') entry.finished.push(r);
   }
 
-  const sheet3Unsorted = Array.from(schoolMap.values())
+  const sheet3Rows = Array.from(schoolMap.values())
     .map((s) => {
       const sample = s.finished.length > 0 ? s.finished : s.participants;
       const scores = sample.map((x) => x.score);
@@ -180,21 +167,18 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
         successPct: pcts.length ? round1(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0,
       };
     })
-    .sort((a, b) => b.avgScore - a.avgScore || b.maxScore - a.maxScore);
+    .sort((a, b) => b.avgScore - a.avgScore || b.maxScore - a.maxScore)
+    .map((s, idx) => ({
+      'Sıra': idx + 1,
+      'Şəhər/Rayon': s.city,
+      'Məktəb': s.school,
+      'İştirakçı Sayı': s.count,
+      'Orta Bal': s.avgScore,
+      'Ən Yüksək Bal': s.maxScore,
+      'Uğur Faizi (%)': s.successPct,
+    }));
 
-  const sheet3Rows = sheet3Unsorted.map((s, idx) => ({
-    'Sıra': idx + 1,
-    'Şəhər/Rayon': s.city,
-    'Məktəb': s.school,
-    'İştirakçı Sayı': s.count,
-    'Orta Bal': s.avgScore,
-    'Ən Yüksək Bal': s.maxScore,
-    'Uğur Faizi (%)': s.successPct,
-  }));
-
-  // ---------------------------------------------------------------------------
   // Sheet 4: Siniflər üzrə Müqayisə (6-11)
-  // ---------------------------------------------------------------------------
   const sheet4Rows = [6, 7, 8, 9, 10, 11].map((grade) => {
     const group = sortedRecords.filter((r) => Number(r.student?.grade) === grade);
     const finished = group.filter((r) => r.status === 'submitted' || r.status === 'timeout');
@@ -213,13 +197,12 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     };
   });
 
-  // ---------------------------------------------------------------------------
-  // Sheet 5: Sual Analizi
-  // ---------------------------------------------------------------------------
+  // Sheet 5: Sual Analizi (Supports Closed & Open questions)
   const finishedOrActive = sortedRecords.filter((r) => r.status !== 'not_started');
   const denom = finishedOrActive.length || 1;
 
   const sheet5Rows = questions.map((q, idx) => {
+    const isOpen = q.question_type === 'open';
     let correctCnt = 0;
     let aCnt = 0;
     let bCnt = 0;
@@ -227,12 +210,19 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
     let dCnt = 0;
 
     for (const r of finishedOrActive) {
-      const ans = r.answers?.[q.id] || null;
-      if (ans === 'A') aCnt += 1;
-      else if (ans === 'B') bCnt += 1;
-      else if (ans === 'C') cCnt += 1;
-      else if (ans === 'D') dCnt += 1;
-      if (ans && ans === q.correct_option) correctCnt += 1;
+      const ans = String(r.answers?.[q.id] ?? '').trim();
+      if (!ans) continue;
+
+      if (isOpen) {
+        if (isOpenMatch(ans, q.correct_answer)) correctCnt += 1;
+      } else {
+        const up = ans.toUpperCase();
+        if (up === 'A') aCnt += 1;
+        else if (up === 'B') bCnt += 1;
+        else if (up === 'C') cCnt += 1;
+        else if (up === 'D') dCnt += 1;
+        if (up === String(q.correct_option || '').trim().toUpperCase()) correctCnt += 1;
+      }
     }
 
     const correctPct = finishedOrActive.length ? round1((correctCnt / denom) * 100) : 0;
@@ -241,21 +231,20 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
 
     return {
       'Sual №': idx + 1,
+      'Tip': isOpen ? 'Açıq Sual' : 'Qapalı (ABCD)',
       'Mövzu': q.topic || 'Ümumi',
       'Sual Mətni': String(q.question_text || '').slice(0, 120),
-      'Düzgün Cavab': q.correct_option,
+      'Düzgün Cavab': isOpen ? q.correct_answer || '' : q.correct_option || '',
       'Düzgün Yazanlar (%)': correctPct,
-      'A Seçənlər (%)': finishedOrActive.length ? round1((aCnt / denom) * 100) : 0,
-      'B Seçənlər (%)': finishedOrActive.length ? round1((bCnt / denom) * 100) : 0,
-      'C Seçənlər (%)': finishedOrActive.length ? round1((cCnt / denom) * 100) : 0,
-      'D Seçənlər (%)': finishedOrActive.length ? round1((dCnt / denom) * 100) : 0,
+      'A Seçənlər (%)': isOpen ? 'Açıq Sual' : finishedOrActive.length ? round1((aCnt / denom) * 100) : 0,
+      'B Seçənlər (%)': isOpen ? 'Açıq Sual' : finishedOrActive.length ? round1((bCnt / denom) * 100) : 0,
+      'C Seçənlər (%)': isOpen ? 'Açıq Sual' : finishedOrActive.length ? round1((cCnt / denom) * 100) : 0,
+      'D Seçənlər (%)': isOpen ? 'Açıq Sual' : finishedOrActive.length ? round1((dCnt / denom) * 100) : 0,
       'Real Çətinlik Səviyyəsi': difficultyLabel,
     };
   });
 
-  // ---------------------------------------------------------------------------
-  // Sheet 6: Şagird Cavab Matrisi
-  // ---------------------------------------------------------------------------
+  // Sheet 6: Şagird Cavab Matrisi (Supports Closed & Open typed answers)
   const sheet6Rows = sortedRecords.map((r) => {
     const st = r.student || {};
     const row = {
@@ -266,14 +255,26 @@ export function exportOlympiadWorkbook({ records = [], questions = [] }) {
       'Sinif': st.grade || '',
       'Yekun Bal': r.score,
     };
+
     questions.forEach((q, idx) => {
-      const chosen = r.answers?.[q.id] || null;
-      if (!chosen) {
+      const isOpen = q.question_type === 'open';
+      const rawAns = String(r.answers?.[q.id] ?? '').trim();
+      if (!rawAns) {
         row[`Sual ${idx + 1}`] = 'Boş';
-      } else if (chosen === q.correct_option) {
-        row[`Sual ${idx + 1}`] = `${chosen} ✓`;
+      } else if (isOpen) {
+        if (isOpenMatch(rawAns, q.correct_answer)) {
+          row[`Sual ${idx + 1}`] = `${rawAns} ✓`;
+        } else {
+          row[`Sual ${idx + 1}`] = `${rawAns} ✕ (Düzgün: ${q.correct_answer})`;
+        }
       } else {
-        row[`Sual ${idx + 1}`] = `${chosen} ✕ (Düzgün: ${q.correct_option})`;
+        const up = rawAns.toUpperCase();
+        const corr = String(q.correct_option || '').trim().toUpperCase();
+        if (up === corr) {
+          row[`Sual ${idx + 1}`] = `${up} ✓`;
+        } else {
+          row[`Sual ${idx + 1}`] = `${up} ✕ (Düzgün: ${corr})`;
+        }
       }
     });
     return row;

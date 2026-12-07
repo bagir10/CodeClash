@@ -59,25 +59,49 @@ CREATE INDEX IF NOT EXISTS idx_olympiad_students_city ON public.olympiad_student
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_school ON public.olympiad_students (school);
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_grade ON public.olympiad_students (grade);
 
--- 3. Olympiad Questions (ABCD Multiple Choice + Optional Python Code Snippet)
+-- 3. Olympiad Teachers (Email + Password Auth for Admin & Analytics Panel)
+CREATE TABLE IF NOT EXISTS public.olympiad_teachers (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    first_name TEXT NOT NULL,
+    last_name TEXT NOT NULL,
+    school TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_olympiad_teachers_email ON public.olympiad_teachers (email);
+
+-- 4. Olympiad Questions (Closed ABCD & Open Text/Numeric Questions)
 CREATE TABLE IF NOT EXISTS public.olympiad_questions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_index INTEGER NOT NULL DEFAULT 1,
+    question_type TEXT NOT NULL DEFAULT 'closed' CHECK (question_type IN ('closed', 'open')),
     question_text TEXT NOT NULL,
     code_snippet TEXT,
-    option_a TEXT NOT NULL,
-    option_b TEXT NOT NULL,
-    option_c TEXT NOT NULL,
-    option_d TEXT NOT NULL,
-    correct_option TEXT NOT NULL CHECK (correct_option IN ('A', 'B', 'C', 'D')),
+    option_a TEXT,
+    option_b TEXT,
+    option_c TEXT,
+    option_d TEXT,
+    correct_option TEXT CHECK (correct_option IS NULL OR correct_option IN ('A', 'B', 'C', 'D')),
+    correct_answer TEXT,
     points INTEGER NOT NULL DEFAULT 10 CHECK (points > 0),
     topic TEXT NOT NULL DEFAULT 'Alqoritmlər',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Safe migration if olympiad_questions was created from an earlier version
+ALTER TABLE public.olympiad_questions ADD COLUMN IF NOT EXISTS question_type TEXT NOT NULL DEFAULT 'closed';
+ALTER TABLE public.olympiad_questions ADD COLUMN IF NOT EXISTS correct_answer TEXT;
+ALTER TABLE public.olympiad_questions ALTER COLUMN option_a DROP NOT NULL;
+ALTER TABLE public.olympiad_questions ALTER COLUMN option_b DROP NOT NULL;
+ALTER TABLE public.olympiad_questions ALTER COLUMN option_c DROP NOT NULL;
+ALTER TABLE public.olympiad_questions ALTER COLUMN option_d DROP NOT NULL;
+ALTER TABLE public.olympiad_questions ALTER COLUMN correct_option DROP NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_olympiad_questions_order ON public.olympiad_questions (order_index ASC, created_at ASC);
 
--- 4. Olympiad Attempts (1 Attempt per Student + JSONB Answers Auto-Save)
+-- 5. Olympiad Attempts (1 Attempt per Student + JSONB Answers Auto-Save)
 CREATE TABLE IF NOT EXISTS public.olympiad_attempts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     student_id UUID NOT NULL UNIQUE REFERENCES public.olympiad_students(id) ON DELETE CASCADE,
@@ -100,5 +124,6 @@ CREATE INDEX IF NOT EXISTS idx_olympiad_attempts_score ON public.olympiad_attemp
 -- Enable Row Level Security (Authoritative access strictly via backend service_role)
 ALTER TABLE public.olympiad_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_students ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.olympiad_teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_attempts ENABLE ROW LEVEL SECURITY;

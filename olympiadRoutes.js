@@ -148,7 +148,62 @@ function verifyStudentToken(token) {
   }
 }
 
+function signTeacherToken(teacher) {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({
+      role: 'teacher',
+      teacherId: teacher.id,
+      email: teacher.email,
+      exp: Date.now() + 7 * 24 * 60 * 60 * 1000, // 7 days
+    })
+  ).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(`${header}.${payload}`)
+    .digest('base64url');
+  return `${header}.${payload}.${signature}`;
+}
+
+function verifyTeacherToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [header, payload, signature] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(`${header}.${payload}`)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(signature);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (decoded?.role !== 'teacher' || !decoded?.teacherId || !decoded?.exp || Date.now() > decoded.exp) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
 function isAdminAuthorized(req) {
+  const authHeader = String(req.headers.authorization || '');
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const teacherToken = String(req.headers['x-teacher-token'] || bearerToken || '');
+  if (teacherToken) {
+    const decoded = verifyTeacherToken(teacherToken);
+    if (decoded) {
+      req.olympiadTeacherPayload = decoded;
+      return true;
+    }
+  }
+
   const provided = String(req.headers['x-admin-password'] || req.body?.adminPassword || '');
   const expected = String(process.env.OLYMPIAD_ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD);
   const a = Buffer.from(provided);
@@ -264,18 +319,26 @@ function sanitizeStudent(student) {
   return safe;
 }
 
+function sanitizeTeacher(teacher) {
+  if (!teacher) return null;
+  const { password_hash, ...safe } = teacher;
+  return safe;
+}
+
 function sanitizeQuestionForStudent(q, index) {
   if (!q) return null;
+  const qType = q.question_type === 'open' ? 'open' : 'closed';
   return {
     id: q.id,
     order_index: q.order_index ?? index + 1,
+    question_type: qType,
     topic: q.topic || 'Ümumi',
     question_text: q.question_text,
     code_snippet: q.code_snippet || null,
-    option_a: q.option_a,
-    option_b: q.option_b,
-    option_c: q.option_c,
-    option_d: q.option_d,
+    option_a: qType === 'open' ? null : q.option_a,
+    option_b: qType === 'open' ? null : q.option_b,
+    option_c: qType === 'open' ? null : q.option_c,
+    option_d: qType === 'open' ? null : q.option_d,
     points: q.points || 10,
   };
 }
@@ -285,13 +348,23 @@ function sanitizeAnswersMap(rawAnswers) {
     return {};
   }
   const clean = {};
-  for (const [qId, opt] of Object.entries(rawAnswers)) {
-    const cleanOpt = String(opt || '').trim().toUpperCase();
-    if (qId && VALID_OPTIONS.has(cleanOpt)) {
-      clean[String(qId)] = cleanOpt;
+  for (const [qId, val] of Object.entries(rawAnswers)) {
+    const cleanVal = String(val ?? '').trim().slice(0, 500);
+    if (qId && cleanVal.length > 0) {
+      clean[String(qId)] = cleanVal;
     }
   }
   return clean;
+}
+
+function isOpenAnswerMatch(studentAnswer, expectedSpec) {
+  const normStudent = String(studentAnswer ?? '').trim().toLowerCase();
+  if (!normStudent) return false;
+  const variants = String(expectedSpec ?? '')
+    .split('|')
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  return variants.includes(normStudent);
 }
 
 function gradeAttempt(questions, answersMap) {
@@ -303,10 +376,21 @@ function gradeAttempt(questions, answersMap) {
   let blankCount = 0;
 
   const review = questions.map((q, idx) => {
+    const qType = q.question_type === 'open' ? 'open' : 'closed';
     const pts = Number(q.points) || 10;
     maxScore += pts;
-    const chosen = cleanAnswers[q.id] || null;
-    const isCorrect = Boolean(chosen && chosen === q.correct_option);
+    const rawChosen = cleanAnswers[q.id] || null;
+    const chosen =
+      rawChosen && qType === 'closed' ? rawChosen.toUpperCase() : rawChosen;
+
+    let isCorrect = false;
+    if (qType === 'open') {
+      isCorrect = Boolean(chosen && isOpenAnswerMatch(chosen, q.correct_answer));
+    } else {
+      isCorrect = Boolean(
+        chosen && chosen === String(q.correct_option || '').trim().toUpperCase()
+      );
+    }
 
     if (!chosen) {
       blankCount += 1;
@@ -320,6 +404,7 @@ function gradeAttempt(questions, answersMap) {
     return {
       id: q.id,
       order_index: q.order_index ?? idx + 1,
+      question_type: qType,
       topic: q.topic || 'Ümumi',
       question_text: q.question_text,
       code_snippet: q.code_snippet || null,
@@ -330,6 +415,7 @@ function gradeAttempt(questions, answersMap) {
       points: pts,
       chosen_option: chosen,
       correct_option: q.correct_option,
+      correct_answer: q.correct_answer,
       is_correct: isCorrect,
     };
   });
@@ -372,8 +458,12 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
     settings: { ...DEFAULT_SETTINGS },
     studentsById: new Map(),
     studentsByUtis: new Map(),
+    teachersById: new Map(),
+    teachersByEmail: new Map(),
     questions: INITIAL_SAMPLE_QUESTIONS.map((q) => ({
       ...q,
+      question_type: q.question_type || 'closed',
+      correct_answer: q.correct_answer || null,
       id: crypto.randomUUID(),
       created_at: new Date().toISOString(),
     })),
@@ -542,6 +632,46 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       if (isMissingRelationError(error)) {
         schemaMissing = true;
         return memoryStore.studentsById.get(studentId) || null;
+      }
+      throw error;
+    }
+    return data || null;
+  }
+
+  async function findTeacherByEmail(email) {
+    if (schemaMissing) {
+      return memoryStore.teachersByEmail.get(email) || null;
+    }
+    const { data, error } = await supabaseAdmin
+      .from('olympiad_teachers')
+      .select('*')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingRelationError(error)) {
+        schemaMissing = true;
+        return memoryStore.teachersByEmail.get(email) || null;
+      }
+      throw error;
+    }
+    return data || null;
+  }
+
+  async function findTeacherById(teacherId) {
+    if (schemaMissing) {
+      return memoryStore.teachersById.get(teacherId) || null;
+    }
+    const { data, error } = await supabaseAdmin
+      .from('olympiad_teachers')
+      .select('*')
+      .eq('id', teacherId)
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingRelationError(error)) {
+        schemaMissing = true;
+        return memoryStore.teachersById.get(teacherId) || null;
       }
       throw error;
     }
@@ -1264,8 +1394,177 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
   });
 
   // ===========================================================================
-  // TEACHER ADMIN ENDPOINTS (x-admin-password protected)
+  // TEACHER AUTH & ADMIN ENDPOINTS
   // ===========================================================================
+
+  // POST /api/olympiad/teacher/register
+  app.post('/api/olympiad/teacher/register', async (req, res) => {
+    try {
+      const { first_name, last_name, school, email, password } = req.body || {};
+      const cleanFirst = String(first_name || '').trim();
+      const cleanLast = String(last_name || '').trim();
+      const cleanSchool = String(school || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanPass = String(password || '');
+
+      if (!cleanFirst || !cleanLast || !cleanSchool || !cleanEmail || !cleanPass) {
+        return res.status(400).json({
+          success: false,
+          error: 'Zəhmət olmasa bütün müəllim qeydiyyatı xanalarını doldurun.',
+        });
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({
+          success: false,
+          error: 'Zəhmət olmasa düzgün email ünvanı daxil edin.',
+        });
+      }
+
+      if (cleanPass.length < 4) {
+        return res.status(400).json({
+          success: false,
+          error: 'Şifrə ən azı 4 simvoldan ibarət olmalıdır.',
+        });
+      }
+
+      const existing = await findTeacherByEmail(cleanEmail);
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          error: 'Bu email artıq qeydiyyatdan keçib',
+        });
+      }
+
+      const passwordHash = hashPassword(cleanPass);
+      const teacherRecord = {
+        id: crypto.randomUUID(),
+        email: cleanEmail,
+        password_hash: passwordHash,
+        first_name: cleanFirst,
+        last_name: cleanLast,
+        school: cleanSchool,
+        created_at: new Date().toISOString(),
+      };
+
+      let savedTeacher = teacherRecord;
+
+      if (schemaMissing) {
+        memoryStore.teachersById.set(teacherRecord.id, teacherRecord);
+        memoryStore.teachersByEmail.set(cleanEmail, teacherRecord);
+      } else {
+        const { data, error } = await supabaseAdmin
+          .from('olympiad_teachers')
+          .insert({
+            email: cleanEmail,
+            password_hash: passwordHash,
+            first_name: cleanFirst,
+            last_name: cleanLast,
+            school: cleanSchool,
+          })
+          .select()
+          .single();
+
+        if (error) {
+          console.error('[OLYMPIAD TEACHER REGISTER DB ERROR]', error);
+          if (error.code === '23505') {
+            return res.status(409).json({
+              success: false,
+              error: 'Bu email artıq qeydiyyatdan keçib',
+              code: error.code,
+            });
+          }
+          if (isMissingRelationError(error)) {
+            schemaMissing = true;
+            memoryStore.teachersById.set(teacherRecord.id, teacherRecord);
+            memoryStore.teachersByEmail.set(cleanEmail, teacherRecord);
+          } else {
+            return res.status(500).json({
+              success: false,
+              error: error.message || 'Müəllim bazasına yazarkən xəta baş verdi.',
+              code: error.code || null,
+              details: error.details || error.hint || null,
+            });
+          }
+        } else {
+          savedTeacher = data;
+        }
+      }
+
+      const token = signTeacherToken(savedTeacher);
+      return res.status(201).json({
+        success: true,
+        token,
+        teacher: sanitizeTeacher(savedTeacher),
+      });
+    } catch (err) {
+      console.error('[OLYMPIAD TEACHER REGISTER ERROR]', err);
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Müəllim qeydiyyatı zamanı server xətası baş verdi.',
+        code: err?.code || null,
+        details: err?.details || err?.hint || null,
+      });
+    }
+  });
+
+  // POST /api/olympiad/teacher/login
+  app.post('/api/olympiad/teacher/login', async (req, res) => {
+    try {
+      const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+      const cleanPass = String(req.body?.password || '');
+
+      if (!cleanEmail || !cleanPass) {
+        return res.status(400).json({
+          success: false,
+          error: 'Email və şifrə daxil edilməlidir.',
+        });
+      }
+
+      const teacher = await findTeacherByEmail(cleanEmail);
+      if (!teacher || !verifyPassword(cleanPass, teacher.password_hash)) {
+        return res.status(401).json({
+          success: false,
+          error: 'Email və ya şifrə yanlışdır.',
+        });
+      }
+
+      const token = signTeacherToken(teacher);
+      return res.status(200).json({
+        success: true,
+        token,
+        teacher: sanitizeTeacher(teacher),
+      });
+    } catch (err) {
+      console.error('[OLYMPIAD TEACHER LOGIN ERROR]', err);
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Müəllim girişi zamanı server xətası baş verdi.',
+        code: err?.code || null,
+        details: err?.details || err?.hint || null,
+      });
+    }
+  });
+
+  // GET /api/olympiad/teacher/me
+  app.get('/api/olympiad/teacher/me', requireAdminAuth, async (req, res) => {
+    try {
+      let teacher = null;
+      if (req.olympiadTeacherPayload?.teacherId) {
+        teacher = await findTeacherById(req.olympiadTeacherPayload.teacherId);
+      }
+      return res.status(200).json({
+        success: true,
+        teacher: sanitizeTeacher(teacher),
+        schemaMissing,
+      });
+    } catch (err) {
+      return res.status(500).json({
+        success: false,
+        error: err?.message || 'Müəllim sessiyası yüklənmədi.',
+      });
+    }
+  });
 
   // POST /api/olympiad/admin/verify
   app.post('/api/olympiad/admin/verify', requireAdminAuth, (req, res) => {
@@ -1373,12 +1672,36 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
   app.post('/api/olympiad/admin/questions', requireAdminAuth, async (req, res) => {
     try {
       const b = req.body || {};
-      const correctOpt = String(b.correct_option || 'A').trim().toUpperCase();
-      if (!VALID_OPTIONS.has(correctOpt)) {
-        return res.status(400).json({ success: false, error: 'Düzgün variant A, B, C və ya D olmalıdır.' });
+      const qType = b.question_type === 'open' ? 'open' : 'closed';
+
+      if (!String(b.question_text || '').trim()) {
+        return res.status(400).json({ success: false, error: 'Sual mətni daxil edilməlidir.' });
       }
-      if (!String(b.question_text || '').trim() || !b.option_a || !b.option_b || !b.option_c || !b.option_d) {
-        return res.status(400).json({ success: false, error: 'Sual mətni və bütün A/B/C/D variantları doldurulmalıdır.' });
+
+      let correctOpt = null;
+      let correctAnswer = null;
+      let optA = null;
+      let optB = null;
+      let optC = null;
+      let optD = null;
+
+      if (qType === 'closed') {
+        correctOpt = String(b.correct_option || 'A').trim().toUpperCase();
+        if (!VALID_OPTIONS.has(correctOpt)) {
+          return res.status(400).json({ success: false, error: 'Düzgün variant A, B, C və ya D olmalıdır.' });
+        }
+        if (!b.option_a || !b.option_b || !b.option_c || !b.option_d) {
+          return res.status(400).json({ success: false, error: 'Bütün A/B/C/D variantları doldurulmalıdır.' });
+        }
+        optA = String(b.option_a).trim();
+        optB = String(b.option_b).trim();
+        optC = String(b.option_c).trim();
+        optD = String(b.option_d).trim();
+      } else {
+        correctAnswer = String(b.correct_answer || '').trim();
+        if (!correctAnswer) {
+          return res.status(400).json({ success: false, error: 'Açıq sual üçün düzgün cavab daxil edilməlidir.' });
+        }
       }
 
       const existing = await getQuestions(true);
@@ -1386,13 +1709,15 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
 
       const newQ = {
         order_index: nextOrder,
+        question_type: qType,
         question_text: String(b.question_text).trim(),
         code_snippet: b.code_snippet ? String(b.code_snippet) : null,
-        option_a: String(b.option_a).trim(),
-        option_b: String(b.option_b).trim(),
-        option_c: String(b.option_c).trim(),
-        option_d: String(b.option_d).trim(),
+        option_a: optA,
+        option_b: optB,
+        option_c: optC,
+        option_d: optD,
         correct_option: correctOpt,
+        correct_answer: correctAnswer,
         points: Math.max(1, Number(b.points) || 10),
         topic: String(b.topic || 'Alqoritmlər').trim(),
       };
@@ -1409,11 +1734,16 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
           .single();
 
         if (error) {
+          console.error('[OLYMPIAD ADMIN POST QUESTION DB ERROR]', error);
           if (isMissingRelationError(error)) {
             schemaMissing = true;
             memoryStore.questions.push(created);
           } else {
-            throw error;
+            return res.status(500).json({
+              success: false,
+              error: error.message || 'Sual əlavə edilmədi.',
+              code: error.code || null,
+            });
           }
         } else {
           created = data;
@@ -1424,7 +1754,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       return res.status(201).json({ success: true, question: created });
     } catch (err) {
       console.error('[OLYMPIAD ADMIN POST QUESTION]', err);
-      return res.status(500).json({ success: false, error: 'Sual əlavə edilmədi.' });
+      return res.status(500).json({ success: false, error: err?.message || 'Sual əlavə edilmədi.' });
     }
   });
 
@@ -1433,23 +1763,49 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
     try {
       const qId = req.params.id;
       const b = req.body || {};
-      const correctOpt = String(b.correct_option || 'A').trim().toUpperCase();
-      if (!VALID_OPTIONS.has(correctOpt)) {
-        return res.status(400).json({ success: false, error: 'Düzgün variant A, B, C və ya D olmalıdır.' });
+      const qType = b.question_type === 'open' ? 'open' : 'closed';
+
+      if (!String(b.question_text || '').trim()) {
+        return res.status(400).json({ success: false, error: 'Sual mətni daxil edilməlidir.' });
       }
-      if (!String(b.question_text || '').trim() || !b.option_a || !b.option_b || !b.option_c || !b.option_d) {
-        return res.status(400).json({ success: false, error: 'Sual mətni və bütün A/B/C/D variantları doldurulmalıdır.' });
+
+      let correctOpt = null;
+      let correctAnswer = null;
+      let optA = null;
+      let optB = null;
+      let optC = null;
+      let optD = null;
+
+      if (qType === 'closed') {
+        correctOpt = String(b.correct_option || 'A').trim().toUpperCase();
+        if (!VALID_OPTIONS.has(correctOpt)) {
+          return res.status(400).json({ success: false, error: 'Düzgün variant A, B, C və ya D olmalıdır.' });
+        }
+        if (!b.option_a || !b.option_b || !b.option_c || !b.option_d) {
+          return res.status(400).json({ success: false, error: 'Bütün A/B/C/D variantları doldurulmalıdır.' });
+        }
+        optA = String(b.option_a).trim();
+        optB = String(b.option_b).trim();
+        optC = String(b.option_c).trim();
+        optD = String(b.option_d).trim();
+      } else {
+        correctAnswer = String(b.correct_answer || '').trim();
+        if (!correctAnswer) {
+          return res.status(400).json({ success: false, error: 'Açıq sual üçün düzgün cavab daxil edilməlidir.' });
+        }
       }
 
       const patch = {
         order_index: Number(b.order_index) || 1,
+        question_type: qType,
         question_text: String(b.question_text).trim(),
         code_snippet: b.code_snippet ? String(b.code_snippet) : null,
-        option_a: String(b.option_a).trim(),
-        option_b: String(b.option_b).trim(),
-        option_c: String(b.option_c).trim(),
-        option_d: String(b.option_d).trim(),
+        option_a: optA,
+        option_b: optB,
+        option_c: optC,
+        option_d: optD,
         correct_option: correctOpt,
+        correct_answer: correctAnswer,
         points: Math.max(1, Number(b.points) || 10),
         topic: String(b.topic || 'Alqoritmlər').trim(),
       };
@@ -1469,12 +1825,18 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        return res.status(500).json({
+          success: false,
+          error: error.message || 'Sual yenilənmədi.',
+          code: error.code || null,
+        });
+      }
       invalidateQuestionsCache();
       return res.status(200).json({ success: true, question: data });
     } catch (err) {
       console.error('[OLYMPIAD ADMIN PUT QUESTION]', err);
-      return res.status(500).json({ success: false, error: 'Sual yenilənmədi.' });
+      return res.status(500).json({ success: false, error: err?.message || 'Sual yenilənmədi.' });
     }
   });
 
