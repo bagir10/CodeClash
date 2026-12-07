@@ -3,8 +3,9 @@ import crypto from 'node:crypto';
 const DEFAULT_ADMIN_PASSWORD = process.env.OLYMPIAD_ADMIN_PASSWORD || 'CodeClashAdmin2026';
 const SESSION_SECRET =
   process.env.OLYMPIAD_JWT_SECRET ||
+  process.env.JWT_SECRET ||
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  'codeclash-olympiad-hmac-secret-2026';
+  'codeclash-olympiad-secret-2026';
 
 const VALID_OPTIONS = new Set(['A', 'B', 'C', 'D']);
 const CACHE_TTL_SETTINGS_MS = 5000;
@@ -790,7 +791,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       const cleanFather = String(father_name || '').trim();
       const cleanCity = String(city || '').trim();
       const cleanSchool = String(school || '').trim();
-      const cleanGrade = Number(grade);
+      const cleanGrade = parseInt(String(grade ?? ''), 10);
       const cleanPhone = String(phone || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanUtis = String(utis_code || '').replace(/\s+/g, '').trim();
@@ -890,10 +891,12 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
           .single();
 
         if (error) {
+          console.error('[OLYMPIAD REGISTER DB ERROR]', error);
           if (error.code === '23505') {
             return res.status(409).json({
               success: false,
               error: 'Bu UTİS kodu artıq qeydiyyatdan keçib. Zəhmət olmasa daxil olun.',
+              code: error.code,
             });
           }
           if (isMissingRelationError(error)) {
@@ -901,7 +904,12 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
             memoryStore.studentsById.set(studentRecord.id, studentRecord);
             memoryStore.studentsByUtis.set(cleanUtis, studentRecord);
           } else {
-            throw error;
+            return res.status(500).json({
+              success: false,
+              error: error.message || 'Verilənlər bazasına yazarkən xəta baş verdi.',
+              code: error.code || null,
+              details: error.details || error.hint || null,
+            });
           }
         } else {
           savedStudent = data;
@@ -916,10 +924,18 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         attempt: null,
       });
     } catch (err) {
-      console.error('[OLYMPIAD REGISTER ERROR]', err);
+      console.error('[OLYMPIAD REGISTER ERROR]', {
+        message: err?.message,
+        code: err?.code,
+        details: err?.details,
+        hint: err?.hint,
+        stack: err?.stack,
+      });
       return res.status(500).json({
         success: false,
-        error: 'Qeydiyyat zamanı server xətası baş verdi.',
+        error: err?.message || 'Qeydiyyat zamanı server xətası baş verdi.',
+        code: err?.code || null,
+        details: err?.details || err?.hint || null,
       });
     }
   });
@@ -966,10 +982,18 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         },
       });
     } catch (err) {
-      console.error('[OLYMPIAD LOGIN ERROR]', err);
+      console.error('[OLYMPIAD LOGIN ERROR]', {
+        message: err?.message,
+        code: err?.code,
+        details: err?.details,
+        hint: err?.hint,
+        stack: err?.stack,
+      });
       return res.status(500).json({
         success: false,
-        error: 'Giriş zamanı server xətası baş verdi.',
+        error: err?.message || 'Giriş zamanı server xətası baş verdi.',
+        code: err?.code || null,
+        details: err?.details || err?.hint || null,
       });
     }
   });

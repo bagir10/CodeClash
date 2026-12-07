@@ -314,9 +314,19 @@ export default function OlympiadView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ utis_code: loginUtis, password: loginPassword }),
       });
-      const data = await res.json();
+      let data = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
       if (!res.ok || !data.success) {
-        setAuthError(data.error || 'Giriş zamanı xəta baş verdi.');
+        const msg = data?.error
+          ? [data.error, data.code ? `(Kod: ${data.code})` : '', data.details || '']
+              .filter(Boolean)
+              .join(' ')
+          : `Giriş zamanı server xətası (HTTP ${res.status})`;
+        setAuthError(msg);
       } else {
         localStorage.setItem(STORAGE_TOKEN_KEY, data.token);
         setStudentToken(data.token);
@@ -324,8 +334,8 @@ export default function OlympiadView() {
         setAttemptMeta(data.attempt || null);
         setActiveSubTab('exam');
       }
-    } catch {
-      setAuthError('Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.');
+    } catch (err) {
+      setAuthError(err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.');
     } finally {
       setAuthLoading(false);
     }
@@ -341,12 +351,22 @@ export default function OlympiadView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...regForm,
-          grade: Number(regForm.grade),
+          grade: parseInt(String(regForm.grade), 10),
         }),
       });
-      const data = await res.json();
+      let data = {};
+      try {
+        data = await res.json();
+      } catch {
+        data = {};
+      }
       if (!res.ok || !data.success) {
-        setAuthError(data.error || 'Qeydiyyat zamanı xəta baş verdi.');
+        const msg = data?.error
+          ? [data.error, data.code ? `(Kod: ${data.code})` : '', data.details || '']
+              .filter(Boolean)
+              .join(' ')
+          : `Qeydiyyat zamanı server xətası (HTTP ${res.status})`;
+        setAuthError(msg);
       } else {
         localStorage.setItem(STORAGE_TOKEN_KEY, data.token);
         setStudentToken(data.token);
@@ -354,8 +374,8 @@ export default function OlympiadView() {
         setAttemptMeta(null);
         setActiveSubTab('exam');
       }
-    } catch {
-      setAuthError('Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.');
+    } catch (err) {
+      setAuthError(err?.message ? `Şəbəkə xətası: ${err.message}` : 'Serverlə əlaqə yaradılmadı. Yenidən cəhd edin.');
     } finally {
       setAuthLoading(false);
     }
