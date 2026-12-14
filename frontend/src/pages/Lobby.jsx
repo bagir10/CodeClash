@@ -37,6 +37,9 @@ import {
   Bot,
   Flame,
   Puzzle,
+  Copy,
+  Check,
+  Radio,
 } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -410,8 +413,10 @@ export default function Lobby() {
   // ---------------------------------------------------------------------------
   const [isCreating1v1, setIsCreating1v1] = useState(false);
   const [duelLength, setDuelLength] = useState('blitz'); // 'blitz' (3Q / 15m) or 'classic' (5Q / 25m)
+  const [generatedPrivateCode, setGeneratedPrivateCode] = useState('');
+  const [copiedPrivateCode, setCopiedPrivateCode] = useState(false);
 
-  const handleCreate1v1Room = async () => {
+  const handleCreate1v1Room = async (navigateImmediately = true) => {
     try {
       setIsCreating1v1(true);
       const res = await fetch(`${API_URL}/api/rooms`, {
@@ -426,7 +431,18 @@ export default function Lobby() {
 
       const data = await res.json();
       if (data?.success && data.room?.room_code) {
-        navigate(`/room/${data.room.room_code}`);
+        if (navigateImmediately) {
+          navigate(`/room/${data.room.room_code}`);
+        } else {
+          setGeneratedPrivateCode(data.room.room_code);
+          try {
+            await navigator.clipboard.writeText(data.room.room_code);
+          } catch {
+            // Clipboard fallback ignored
+          }
+          setCopiedPrivateCode(true);
+          setTimeout(() => setCopiedPrivateCode(false), 2500);
+        }
       } else {
         alert(data?.error || '1vs1 otaq yaradıla bilmədi.');
       }
@@ -435,6 +451,20 @@ export default function Lobby() {
     } finally {
       setIsCreating1v1(false);
     }
+  };
+
+  const handleCopyGeneratedCode = async () => {
+    if (!generatedPrivateCode) {
+      await handleCreate1v1Room(false);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(generatedPrivateCode);
+    } catch {
+      // Clipboard fallback ignored
+    }
+    setCopiedPrivateCode(true);
+    setTimeout(() => setCopiedPrivateCode(false), 2500);
   };
 
   // ---------------------------------------------------------------------------
@@ -582,8 +612,8 @@ export default function Lobby() {
   };
 
   return (
-    <div className="min-h-screen bg-[#262421] text-white font-sans select-none">
-      {/* Persistent Chess.com-style Sidebar (Desktop) & Top/Bottom Nav (Mobile) */}
+    <div className="min-h-screen bg-[#181715] text-white font-sans select-none">
+      {/* Persistent Tactical Sidebar (Desktop) & Top/Drawer/Bottom Nav (Mobile) */}
       <AppSidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -602,124 +632,118 @@ export default function Lobby() {
       />
 
       {/* Main Content Container */}
-      <div className="md:pl-[240px] min-h-screen flex flex-col pb-20 md:pb-8">
+      <div className="md:pl-[240px] min-h-screen flex flex-col pb-24 md:pb-8">
         <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 md:p-8">
           {/* =================================================================
-              TAB 1: ⚔️ 1v1 ONLINE LOBBY
+              TAB 1: ⚔️ 1v1 ONLINE LOBBY (ASYMMETRIC BENTO GRID)
           ================================================================== */}
           {activeTab === 'duel' && (
-            <div className="space-y-6">
-              {/* Chess.com-style Play Header */}
-              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-5">
+              {/* Top Greeting Strip */}
+              <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                  <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
                     Xoş gəldin, <span className="text-[#81b64c]">{user.username}</span>
                   </h1>
-                  <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded bg-[#262421] border border-[#3d3a36] text-[#81b64c] text-xs font-bold">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Real-Time Python Kod Dueli</span>
-                  </div>
                 </div>
 
-                {/* Live Online & Elo Status Badges */}
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <div className="bg-[#262421] border border-[#3d3a36] rounded-lg px-4 py-2.5 flex items-center space-x-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c] animate-pulse" />
-                    <div>
-                      <span className="text-[10px] text-[#bababa] uppercase font-bold block leading-none">
-                        Onlayn
-                      </span>
-                      <span className="text-sm font-extrabold text-white font-mono">
-                        {onlineCount} Oyunçu
-                      </span>
-                    </div>
+                {/* Live Stats Strip */}
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl px-3.5 py-2 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#81b64c] animate-pulse" />
+                    <span className="text-xs font-mono font-bold text-white">
+                      {onlineCount} Onlayn
+                    </span>
                   </div>
 
-                  <div className="bg-[#262421] border border-[#3d3a36] rounded-lg px-4 py-2.5 flex items-center space-x-2.5">
-                    <Trophy className="w-5 h-5 text-[#81b64c]" />
-                    <div>
-                      <span className="text-[10px] text-[#bababa] uppercase font-bold block leading-none">
-                        Elo Reytinq
-                      </span>
-                      <span className="text-sm font-extrabold text-[#95c662] font-mono">
-                        {userElo}
-                      </span>
-                    </div>
+                  <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl px-3.5 py-2 flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-[#f59e0b]" />
+                    <span className="text-xs font-mono font-extrabold text-[#8fc458]">
+                      {userElo} Elo
+                    </span>
+                  </div>
+
+                  <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl px-3.5 py-2 flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-[#f59e0b]" />
+                    <span className="text-xs font-mono font-extrabold text-[#f59e0b]">
+                      {streakState.current_streak} gün
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* 2-Column Main Action Area (Chess.com Play Grid) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* LEFT 7 COLS: PRIMARY CARD — 🌐 ONLINE 1v1 (RƏQİB TAP) */}
-                <div className="lg:col-span-7 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 flex flex-col justify-between shadow-lg relative overflow-hidden">
-                  <div>
-                    {/* Card Header & Live Waiting Badge */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              {/* BENTO ROW 1: Hero Online 1v1 (7 cols) + Friend Duel & Bot Quick Stack (5 cols) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                {/* HERO CARD — ONLINE 1v1 MATCHMAKING */}
+                <div className="lg:col-span-7 bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between shadow-xl relative overflow-hidden">
+                  <div
+                    className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full opacity-10 blur-3xl"
+                    style={{ background: 'radial-gradient(circle, #81b64c, transparent 70%)' }}
+                  />
+
+                  <div className="relative z-10">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                       <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] shrink-0">
-                          <Globe className="w-6 h-6" />
+                        <div className="w-10 h-10 rounded-xl bg-[#2a2825] border border-white/[0.08] flex items-center justify-center text-[#81b64c] shrink-0">
+                          <Globe className="w-5 h-5" />
                         </div>
-                        <h2 className="text-lg font-extrabold text-white">
-                          🌐 Online 1v1 (Rəqib Tap)
+                        <h2 className="text-lg font-extrabold text-white tracking-tight">
+                          Online 1v1
                         </h2>
                       </div>
 
-                      <div className="flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-[#262421] border border-[#3d3a36] text-[11px] font-mono">
+                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#181715] border border-white/[0.08] text-[11px] font-mono">
                         <span className="w-2 h-2 rounded-full bg-[#81b64c] animate-pulse" />
-                        <span className="text-white font-bold">{onlineStats.onlineCount} Onlayn</span>
-                        <span className="text-[#3d3a36]">•</span>
-                        <span className="text-[#95c662] font-bold">
-                          {onlineStats.waitingBlitz + onlineStats.waitingClassic} Gözləyir
+                        <span className="text-white font-bold">{onlineStats.onlineCount} Aktiv</span>
+                        <span className="text-white/20">•</span>
+                        <span className="text-[#8fc458] font-bold">
+                          {onlineStats.waitingBlitz + onlineStats.waitingClassic} Növbədə
                         </span>
                       </div>
                     </div>
 
                     {/* Matched Transition Flash */}
                     {matchedInfo && (
-                      <div className="my-6 p-6 rounded-xl bg-[#262421] border-2 border-[#81b64c] text-center space-y-2 shadow-xl">
-                        <span className="inline-block px-3 py-1 rounded-full bg-[#769656]/25 text-[#95c662] text-xs font-mono font-bold">
-                          ⚔️ RƏQİB TAPILDI!
+                      <div className="my-6 p-6 rounded-2xl bg-[#2a2825] border border-[#81b64c]/45 text-center space-y-2 shadow-xl">
+                        <span className="inline-block px-3 py-1 rounded-full bg-[#81b64c]/20 text-[#8fc458] text-xs font-mono font-bold">
+                          ⚔️ RƏQİB TAPILDI
                         </span>
                         <h3 className="text-xl font-extrabold text-white">
                           {matchedInfo.opponent?.username || 'Rəqib'} ({matchedInfo.opponent?.elo || 1200} Elo)
                         </h3>
-                        <p className="text-xs text-[#bababa] font-mono">
-                          Arena açılır...
-                        </p>
+                        <p className="text-xs text-[#bababa] font-mono">Arena açılır...</p>
                       </div>
                     )}
 
-                    {/* Active Matchmaking Search Overlay / Panel */}
+                    {/* Searching State: Multi-Ring Radar Animation */}
                     {isSearching && !matchedInfo ? (
-                      <div className="my-4 p-6 rounded-xl bg-[#262421] border-2 border-[#81b64c]/70 text-center space-y-4 shadow-inner">
-                        <div className="w-16 h-16 rounded-full bg-[#312e2b] border-2 border-[#81b64c] mx-auto flex items-center justify-center relative">
-                          <span className="absolute inset-0 rounded-full border-2 border-[#81b64c] animate-ping opacity-40" />
-                          <Swords className="w-7 h-7 text-[#81b64c]" />
+                      <div className="my-3 p-6 rounded-2xl bg-[#181715] border border-[#81b64c]/45 text-center space-y-5">
+                        <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
+                          <span className="absolute inset-0 rounded-full border border-[#81b64c]/40 animate-ping" />
+                          <span className="absolute inset-2 rounded-full border border-[#81b64c]/60 animate-pulse" />
+                          <div className="w-14 h-14 rounded-full bg-[#2a2825] border-2 border-[#81b64c] flex items-center justify-center relative z-10">
+                            <Radio className="w-6 h-6 text-[#81b64c] animate-pulse" />
+                          </div>
                         </div>
 
                         <div className="space-y-1">
-                          <p className="text-lg font-extrabold text-white font-mono">
-                            Rəqib axtarılır... {formatSearchTimer(searchSeconds)}
-                          </p>
-                          <p className="text-xs text-[#bababa]">
-                            Rejim:{' '}
-                            <strong className="text-[#95c662]">
-                              {matchmakingMode === 'classic'
-                                ? '♟️ Klassik (5 Sual · 25 Dəq)'
-                                : '⚡ Blitz (3 Sual · 15 Dəq)'}
-                            </strong>
-                          </p>
+                          <div className="text-lg font-extrabold text-white font-mono">
+                            Rəqib axtarılır • {formatSearchTimer(searchSeconds)}
+                          </div>
+                          <div className="text-xs font-mono text-[#bababa]">
+                            {matchmakingMode === 'classic'
+                              ? '♟️ Klassik · 5 Sual / 25 Dəq'
+                              : '⚡ Blitz · 3 Sual / 15 Dəq'}
+                          </div>
                         </div>
 
-                        <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-lg bg-[#1f1e1b] border border-[#3d3a36] text-xs font-mono">
-                          <span className="text-[#bababa]">Sizin Elo:</span>
-                          <strong className="text-[#95c662]">{userElo}</strong>
-                          <span className="text-[#3d3a36]">•</span>
+                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#21201d] border border-white/[0.08] text-xs font-mono">
+                          <span className="text-[#8fc458] font-bold">{userElo} Elo</span>
+                          <span className="text-white/20">•</span>
                           <span className="text-[#bababa]">
                             {searchSeconds >= 10
-                              ? 'Bütün Elo aralığı axtarılır'
-                              : `±200 Elo prioriteti (${10 - searchSeconds}s)`}
+                              ? 'Geniş diapazon'
+                              : `±200 Elo (${10 - searchSeconds}s)`}
                           </span>
                         </div>
 
@@ -727,36 +751,36 @@ export default function Lobby() {
                           <button
                             type="button"
                             onClick={handleCancelMatchmaking}
-                            className="px-6 py-2.5 rounded-xl bg-[#312e2b] hover:bg-rose-950/70 border border-[#3d3a36] hover:border-rose-500/60 text-white hover:text-rose-200 font-bold text-xs uppercase tracking-wider transition-all inline-flex items-center space-x-1.5"
+                            className="px-6 py-2.5 rounded-xl bg-[#2a2825] hover:bg-[#ef4444]/15 border border-white/[0.08] hover:border-[#ef4444]/50 text-white hover:text-rose-200 font-bold text-xs uppercase tracking-wider transition-all inline-flex items-center gap-1.5"
                           >
-                            <X className="w-4 h-4 text-rose-400" />
-                            <span>✕ Ləğv et</span>
+                            <X className="w-4 h-4 text-[#ef4444]" />
+                            <span>Axtarışı Ləğv Et</span>
                           </button>
                         </div>
                       </div>
                     ) : (
                       !matchedInfo && (
                         <>
-                          {/* Mode Toggle Pills: Blitz vs Classic */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+                          {/* Segmented Mode Selector */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-2xl bg-[#181715] border border-white/[0.08]">
                             <button
                               type="button"
                               onClick={() => setMatchmakingMode('blitz')}
-                              className={`p-4 rounded-xl border-2 text-left transition-all ${
+                              className={`p-3.5 rounded-xl text-left transition-all border ${
                                 matchmakingMode === 'blitz'
-                                  ? 'bg-[#262421] border-[#81b64c] shadow-md'
-                                  : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                                  ? 'bg-[#2a2825] border-[#81b64c]/45 shadow-sm'
+                                  : 'bg-transparent border-transparent hover:bg-[#2a2825]/60'
                               }`}
                             >
-                              <div className="flex items-center justify-between mb-1.5">
+                              <div className="flex items-center justify-between">
                                 <span className="text-sm font-extrabold text-white">
-                                  ⚡ Blitz (3 Sual · 15 Dəq)
+                                  ⚡ Blitz · 3 Sual / 15 Dəq
                                 </span>
                                 {matchmakingMode === 'blitz' && (
-                                  <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
+                                  <span className="w-2 h-2 rounded-full bg-[#81b64c]" />
                                 )}
                               </div>
-                              <div className="text-[11px] font-mono text-[#bababa]">
+                              <div className="text-[11px] font-mono text-[#bababa] mt-1">
                                 {onlineStats.waitingBlitz} növbədə
                               </div>
                             </button>
@@ -764,58 +788,52 @@ export default function Lobby() {
                             <button
                               type="button"
                               onClick={() => setMatchmakingMode('classic')}
-                              className={`p-4 rounded-xl border-2 text-left transition-all ${
+                              className={`p-3.5 rounded-xl text-left transition-all border ${
                                 matchmakingMode === 'classic'
-                                  ? 'bg-[#262421] border-[#81b64c] shadow-md'
-                                  : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
+                                  ? 'bg-[#2a2825] border-[#81b64c]/45 shadow-sm'
+                                  : 'bg-transparent border-transparent hover:bg-[#2a2825]/60'
                               }`}
                             >
-                              <div className="flex items-center justify-between mb-1.5">
+                              <div className="flex items-center justify-between">
                                 <span className="text-sm font-extrabold text-white">
-                                  ♟️ Klassik (5 Sual · 25 Dəq)
+                                  ♟️ Klassik · 5 Sual / 25 Dəq
                                 </span>
                                 {matchmakingMode === 'classic' && (
-                                  <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c]" />
+                                  <span className="w-2 h-2 rounded-full bg-[#81b64c]" />
                                 )}
                               </div>
-                              <div className="text-[11px] font-mono text-[#bababa]">
+                              <div className="text-[11px] font-mono text-[#bababa] mt-1">
                                 {onlineStats.waitingClassic} növbədə
                               </div>
                             </button>
                           </div>
 
-                          {/* Matchmaking Rules Summary */}
-                          <div className="mt-4 bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 space-y-1.5 text-xs font-mono">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[#bababa]">Elo uyğunlaşması:</span>
-                              <span className="font-bold text-white">±200 Elo (ilk 10 saniyə)</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-[#bababa]">Anti-Təkrar Sistemi:</span>
-                              <span className="font-bold text-[#81b64c]">Son 25 sual istisna edilir ✓</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-[#bababa]">Sizin Reytinq:</span>
-                              <span className="font-bold text-[#95c662]">{userElo} Elo</span>
-                            </div>
+                          {/* Elo & Anti-Repeat Strip */}
+                          <div className="mt-4 bg-[#181715] border border-white/[0.08] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                            <span className="text-[#bababa]">
+                              Elo: <strong className="text-[#8fc458]">{userElo}</strong> (±200 ilk 10s)
+                            </span>
+                            <span className="text-[#81b64c] font-bold flex items-center gap-1.5">
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>Anti-Təkrar (Son 25 sual) ✓</span>
+                            </span>
                           </div>
                         </>
                       )
                     )}
 
                     {searchError && (
-                      <div className="mt-3 p-2.5 rounded-lg bg-rose-950/60 border border-rose-500/50 text-rose-300 text-xs font-mono">
+                      <div className="mt-3 p-2.5 rounded-xl bg-[#ef4444]/10 border border-[#ef4444]/40 text-rose-200 text-xs font-mono">
                         {searchError}
                       </div>
                     )}
                   </div>
 
-                  {/* Prominent Green PLAY Button */}
                   {!isSearching && !matchedInfo && (
                     <button
                       type="button"
                       onClick={handleStartMatchmaking}
-                      className="mt-6 w-full py-4 px-6 rounded-xl font-extrabold text-base uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2.5"
+                      className="mt-5 w-full py-4 px-6 rounded-xl font-extrabold text-base uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white shadow-lg transition-all flex items-center justify-center gap-2.5"
                     >
                       <Play className="w-5 h-5 fill-current" />
                       <span>▶ PLAY — RƏQİB TAP</span>
@@ -823,327 +841,282 @@ export default function Lobby() {
                   )}
                 </div>
 
-                {/* RIGHT 5 COLS: SECONDARY CARD — 🤝 DOSTLA DUEL (ÖZƏL OTAQ) + QUICK LINKS */}
-                <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
-                  {/* 🤝 Dostla Duel (Özəl Otaq) */}
-                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 shadow-lg space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] shrink-0">
-                        <Users className="w-5 h-5" />
+                {/* RIGHT 5 COLS: BENTO STACK — BOTLA DUEL + DOSTLA 1v1 */}
+                <div className="lg:col-span-5 flex flex-col gap-5">
+                  {/* 🤖 BOTLA DUEL */}
+                  <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between gap-3.5 shadow-lg">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-[#2a2825] border border-white/[0.08] flex items-center justify-center text-[#81b64c]">
+                          <Bot className="w-5 h-5" />
+                        </div>
+                        <h3 className="text-base font-extrabold text-white">🤖 Botla Duel</h3>
                       </div>
-                      <h3 className="text-base font-extrabold text-white">
-                        🤝 Dostla Duel (Özəl Otaq)
-                      </h3>
+                      <span className="px-2 py-0.5 rounded-md bg-[#181715] border border-white/[0.08] text-[10px] font-mono text-[#bababa]">
+                        Elo dəyişmir
+                      </span>
                     </div>
 
-                    {/* Private Room Format Pills + Create Button */}
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-3 space-y-2.5">
-                      <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: 'easy', label: 'Asan', elo: '800', dot: 'bg-[#81b64c]', text: 'text-[#8fc458]' },
+                        { id: 'medium', label: 'Orta', elo: '1250', dot: 'bg-[#f59e0b]', text: 'text-[#f59e0b]' },
+                        { id: 'hard', label: 'Çətin', elo: '1700', dot: 'bg-[#ef4444]', text: 'text-rose-400' },
+                      ].map((lvl) => (
                         <button
+                          key={lvl.id}
                           type="button"
-                          onClick={() => setDuelLength('blitz')}
-                          className={`py-1.5 px-2 rounded-md text-[11px] font-mono font-bold border transition-all ${
-                            duelLength === 'blitz'
-                              ? 'bg-[#312e2b] border-[#81b64c] text-[#95c662]'
-                              : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
+                          onClick={() => setBotDifficulty(lvl.id)}
+                          className={`p-2.5 rounded-xl border text-left transition-all ${
+                            botDifficulty === lvl.id
+                              ? 'bg-[#2a2825] border-[#81b64c]/45'
+                              : 'bg-[#181715] border-white/[0.08] hover:bg-[#2a2825]'
                           }`}
                         >
-                          ⚡ Blitz (3Q · 15m)
+                          <div className="flex items-center gap-1.5">
+                            <span className={`w-2 h-2 rounded-full ${lvl.dot}`} />
+                            <span className="text-xs font-extrabold text-white">{lvl.label}</span>
+                          </div>
+                          <span className={`text-[11px] font-mono font-bold block mt-0.5 ${lvl.text}`}>
+                            {lvl.elo}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="grid grid-cols-2 gap-1.5 bg-[#181715] border border-white/[0.08] p-1 rounded-xl shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setBotMatchLength('blitz')}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold ${
+                            botMatchLength === 'blitz'
+                              ? 'bg-[#2a2825] text-[#8fc458]'
+                              : 'text-[#bababa] hover:text-white'
+                          }`}
+                        >
+                          3 Sual
                         </button>
                         <button
                           type="button"
-                          onClick={() => setDuelLength('classic')}
-                          className={`py-1.5 px-2 rounded-md text-[11px] font-mono font-bold border transition-all ${
-                            duelLength === 'classic'
-                              ? 'bg-[#312e2b] border-[#81b64c] text-[#95c662]'
-                              : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
+                          onClick={() => setBotMatchLength('classic')}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold ${
+                            botMatchLength === 'classic'
+                              ? 'bg-[#2a2825] text-[#8fc458]'
+                              : 'text-[#bababa] hover:text-white'
                           }`}
                         >
-                          ♟️ Klassik (5Q · 25m)
+                          5 Sual
                         </button>
                       </div>
 
                       <button
                         type="button"
-                        onClick={handleCreate1v1Room}
-                        disabled={isCreating1v1}
-                        className="w-full py-2.5 px-4 rounded-lg font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[2px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+                        onClick={handleStartBotDuel}
+                        disabled={isCreatingBotDuel}
+                        className="flex-1 py-2.5 px-4 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
                       >
-                        {isCreating1v1 ? (
+                        <Bot className="w-4 h-4" />
+                        <span>{isCreatingBotDuel ? 'Açılır...' : 'Başla'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 🤝 DOSTLA 1v1 (ÖZƏL OTAQ) */}
+                  <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 flex-1 flex flex-col justify-between gap-3.5 shadow-lg">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-[#2a2825] border border-white/[0.08] flex items-center justify-center text-[#81b64c]">
+                          <Users className="w-5 h-5" />
+                        </div>
+                        <h3 className="text-base font-extrabold text-white">🤝 Dostla 1v1</h3>
+                      </div>
+
+                      <div className="flex items-center gap-1 bg-[#181715] border border-white/[0.08] p-0.5 rounded-lg text-[10px] font-mono font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setDuelLength('blitz')}
+                          className={`px-2 py-1 rounded-md ${
+                            duelLength === 'blitz' ? 'bg-[#2a2825] text-[#8fc458]' : 'text-[#bababa]'
+                          }`}
+                        >
+                          3Q
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDuelLength('classic')}
+                          className={`px-2 py-1 rounded-md ${
+                            duelLength === 'classic' ? 'bg-[#2a2825] text-[#8fc458]' : 'text-[#bababa]'
+                          }`}
+                        >
+                          5Q
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCreate1v1Room(true)}
+                        disabled={isCreating1v1}
+                        className="flex-1 py-2.5 px-4 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                      >
+                        <Swords className="w-4 h-4" />
+                        <span>{isCreating1v1 ? 'Yaradılır...' : 'Otaq Yarat'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleCopyGeneratedCode}
+                        disabled={isCreating1v1}
+                        className="px-3 py-2.5 rounded-xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-xs font-mono font-bold text-[#8fc458] flex items-center gap-1.5 transition-all shrink-0"
+                        title="Otaq kodu yarat və kopyala"
+                      >
+                        {copiedPrivateCode ? (
                           <>
-                            <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            <span>Otaq Yaradılır...</span>
+                            <Check className="w-3.5 h-3.5 text-[#81b64c]" />
+                            <span>✓ Kopyalandı</span>
                           </>
                         ) : (
                           <>
-                            <Swords className="w-4 h-4" />
-                            <span>Otaq Yarat</span>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>{generatedPrivateCode || 'Kodu Kopyala'}</span>
                           </>
                         )}
                       </button>
                     </div>
 
-                    {/* Join by 6-char Room Code */}
-                    <form onSubmit={handleJoinByCode} className="space-y-2 pt-1 border-t border-[#3d3a36]">
-                      <label className="text-[11px] font-mono text-[#bababa] font-semibold flex items-center space-x-1.5">
-                        <KeyRound className="w-3.5 h-3.5 text-[#81b64c]" />
-                        <span>Otaq Kodu ilə Qoşul:</span>
-                      </label>
-                      <div className="flex items-center space-x-2">
+                    {generatedPrivateCode && (
+                      <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#181715] border border-[#81b64c]/45 text-xs font-mono">
+                        <span className="text-[#bababa]">
+                          Kod: <strong className="text-[#8fc458]">{generatedPrivateCode}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/room/${generatedPrivateCode}`)}
+                          className="text-[#81b64c] hover:text-[#8fc458] font-bold"
+                        >
+                          Otağa Gir →
+                        </button>
+                      </div>
+                    )}
+
+                    <form onSubmit={handleJoinByCode} className="flex items-center gap-2">
+                      <div className="relative flex-1 flex items-center">
+                        <KeyRound className="w-3.5 h-3.5 text-[#bababa] absolute left-3 pointer-events-none" />
                         <input
                           type="text"
                           maxLength={6}
                           value={joinCode}
                           onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                          placeholder="8X4K9L"
-                          className="flex-1 bg-[#262421] border border-[#3d3a36] rounded-lg px-3 py-2.5 text-center text-sm tracking-[0.2em] font-mono font-extrabold text-[#95c662] uppercase placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c]"
+                          placeholder="OTAQ KODU"
+                          className="w-full bg-[#181715] border border-white/[0.08] rounded-xl pl-8 pr-3 py-2.5 text-center text-xs tracking-[0.2em] font-mono font-extrabold text-[#8fc458] uppercase placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c]"
                         />
-                        <button
-                          type="submit"
-                          disabled={joinCode.trim().length !== 6}
-                          className="px-4 py-2.5 rounded-lg font-extrabold text-xs uppercase tracking-wider bg-[#262421] hover:bg-[#3d3a36] border border-[#3d3a36] hover:border-[#81b64c] text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                        >
-                          Qoşul
-                        </button>
                       </div>
+                      <button
+                        type="submit"
+                        disabled={joinCode.trim().length !== 6}
+                        className="px-4 py-2.5 rounded-xl font-extrabold text-xs uppercase bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#81b64c]/45 text-white transition-all disabled:opacity-40"
+                      >
+                        Qoşul
+                      </button>
                     </form>
-                  </div>
-
-                  {/* Quick Jump Cards: Practice, Tournament, Video Lessons, Leaderboard */}
-                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-4 space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectTab('practice')}
-                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
-                    >
-                      <div className="flex items-center gap-3 text-left">
-                        <Puzzle className="w-5 h-5 text-[#81b64c] shrink-0" />
-                        <span className="text-xs font-extrabold text-white">
-                          Fərdi Məşq (30 Sual)
-                        </span>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSelectTab('tournament')}
-                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
-                    >
-                      <div className="flex items-center gap-3 text-left">
-                        <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
-                        <span className="text-xs font-extrabold text-white">
-                          30 Nəfərlik Turnir Təşkil Et
-                        </span>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSelectTab('lessons')}
-                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
-                    >
-                      <div className="flex items-center gap-3 text-left">
-                        <PlayCircle className="w-5 h-5 text-[#81b64c] shrink-0" />
-                        <span className="text-xs font-extrabold text-white">
-                          Video Dərslər & Taktikalar
-                        </span>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSelectTab('leaderboard')}
-                      className="w-full p-3 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] flex items-center justify-between transition-colors group"
-                    >
-                      <div className="flex items-center gap-3 text-left">
-                        <BarChart3 className="w-5 h-5 text-[#95c662] shrink-0" />
-                        <span className="text-xs font-extrabold text-white">
-                          Canlı Elo Liderlik Cədvəli
-                        </span>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-[#bababa] group-hover:text-[#81b64c]" />
-                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* BOTTOM ROW: 🔥 GÜNDƏLİK MƏSƏLƏ & 🤖 BOTLA DUEL */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* 🤖 BOTLA DUEL (Zero-RAM AI Opponent) */}
-                <div className="lg:col-span-7 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-6 shadow-lg flex flex-col justify-between space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] shrink-0">
-                        <Bot className="w-6 h-6" />
-                      </div>
-                      <h2 className="text-lg font-extrabold text-white">
-                        🤖 Botla Duel
-                      </h2>
-                    </div>
-
-                    <span className="px-2.5 py-1 rounded bg-[#262421] border border-[#3d3a36] text-[11px] font-mono font-bold text-[#bababa]">
-                      Elo dəyişmir
-                    </span>
-                  </div>
-
-                  {/* Bot Difficulty Selection */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setBotDifficulty('easy')}
-                      className={`p-3 rounded-xl border-2 text-left transition-all ${
-                        botDifficulty === 'easy'
-                          ? 'bg-[#262421] border-[#81b64c]'
-                          : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
-                      }`}
-                    >
-                      <span className="text-xs font-extrabold text-white block">
-                        🟢 Asan Bot
-                      </span>
-                      <span className="text-[11px] font-mono font-bold text-[#95c662]">
-                        800 Elo
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setBotDifficulty('medium')}
-                      className={`p-3 rounded-xl border-2 text-left transition-all ${
-                        botDifficulty === 'medium'
-                          ? 'bg-[#262421] border-[#81b64c]'
-                          : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
-                      }`}
-                    >
-                      <span className="text-xs font-extrabold text-white block">
-                        🟡 Orta Bot
-                      </span>
-                      <span className="text-[11px] font-mono font-bold text-amber-300">
-                        1250 Elo
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setBotDifficulty('hard')}
-                      className={`p-3 rounded-xl border-2 text-left transition-all ${
-                        botDifficulty === 'hard'
-                          ? 'bg-[#262421] border-[#81b64c]'
-                          : 'bg-[#262421]/60 border-[#3d3a36] hover:border-[#524e48]'
-                      }`}
-                    >
-                      <span className="text-xs font-extrabold text-white block">
-                        🔴 Çətin Bot
-                      </span>
-                      <span className="text-[11px] font-mono font-bold text-rose-400">
-                        1700 Elo
-                      </span>
-                    </button>
-                  </div>
-
-                  {/* Bot Format + Start CTA */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <div className="grid grid-cols-2 gap-2 sm:w-56 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setBotMatchLength('blitz')}
-                        className={`py-2.5 px-2 rounded-lg text-[11px] font-mono font-bold border transition-all ${
-                          botMatchLength === 'blitz'
-                            ? 'bg-[#262421] border-[#81b64c] text-[#95c662]'
-                            : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
-                        }`}
-                      >
-                        ⚡ 3 Sual
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBotMatchLength('classic')}
-                        className={`py-2.5 px-2 rounded-lg text-[11px] font-mono font-bold border transition-all ${
-                          botMatchLength === 'classic'
-                            ? 'bg-[#262421] border-[#81b64c] text-[#95c662]'
-                            : 'bg-[#1f1e1b] border-[#3d3a36] text-[#bababa] hover:text-white'
-                        }`}
-                      >
-                        ♟️ 5 Sual
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleStartBotDuel}
-                      disabled={isCreatingBotDuel}
-                      className="flex-1 py-3 px-5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[2px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
-                    >
-                      {isCreatingBotDuel ? (
-                        <>
-                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          <span>Bot Hazırlanır...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Bot className="w-4 h-4" />
-                          <span>Botla Duelə Başla</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* 🔥 GÜNDƏLİK MƏSƏLƏ & STREAK CARD */}
-                <div className="lg:col-span-5 bg-[#312e2b] border border-[#81b64c]/60 rounded-xl p-6 shadow-lg flex flex-col justify-between space-y-4">
+              {/* BENTO ROW 2: 🔥 GÜNDƏLİK MƏSƏLƏ (7 cols) + QUICK PORTAL TILES (5 cols) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                {/* 🔥 GÜNDƏLİK MƏSƏLƏ */}
+                <div className="lg:col-span-7 bg-[#21201d] border border-[#81b64c]/45 rounded-2xl p-5 sm:p-6 shadow-lg flex flex-col justify-between gap-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#81b64c]/50 flex items-center justify-center text-2xl shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#2a2825] border border-[#81b64c]/45 flex items-center justify-center text-xl">
                         🔥
                       </div>
-                      <h3 className="text-base font-extrabold text-white">
-                        Gündəlik Məsələ
-                      </h3>
+                      <h3 className="text-base font-extrabold text-white">Gündəlik Məsələ</h3>
                     </div>
 
-                    <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold">
-                      <Flame className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#f59e0b]/15 border border-[#f59e0b]/35 text-[#f59e0b] font-mono text-xs font-bold">
+                      <Flame className="w-3.5 h-3.5" />
                       <span>{streakState.current_streak} gün</span>
                     </span>
                   </div>
 
-                  {dailyQuestion ? (
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 flex items-center justify-between gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 bg-[#181715] border border-white/[0.08] rounded-xl px-4 py-3 flex items-center justify-between gap-2 min-w-0">
                       <span className="text-sm font-extrabold text-white truncate">
-                        {dailyQuestion.title}
+                        {dailyQuestion ? dailyQuestion.title : 'Günün məsələsi yüklənir...'}
                       </span>
-                      {(streakState.solvedToday ||
-                        getSolvedQuestionsSet(user?.id).has(dailyQuestion.id)) && (
-                        <span className="px-2 py-0.5 rounded bg-[#769656]/25 border border-[#81b64c]/60 text-[#95c662] text-[10px] font-bold shrink-0">
-                          ✓ Həll edilib
-                        </span>
-                      )}
+                      {dailyQuestion &&
+                        (streakState.solvedToday ||
+                          getSolvedQuestionsSet(user?.id).has(dailyQuestion.id)) && (
+                          <span className="px-2 py-0.5 rounded bg-[#81b64c]/20 border border-[#81b64c]/45 text-[#8fc458] text-[10px] font-bold shrink-0">
+                            ✓ Həll edilib
+                          </span>
+                        )}
                     </div>
-                  ) : (
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-3.5 text-xs font-mono text-[#bababa]">
-                      Günün məsələsi yüklənir...
+
+                    <button
+                      type="button"
+                      onClick={handleStartDailyChallenge}
+                      disabled={!dailyQuestion || launchingDaily}
+                      className="px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>{launchingDaily ? 'Açılır...' : 'Həll Et'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* QUICK PORTAL BENTO GRID */}
+                <div className="lg:col-span-5 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('practice')}
+                    className="p-4 rounded-2xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#81b64c]/45 flex flex-col justify-between text-left transition-all group"
+                  >
+                    <Puzzle className="w-5 h-5 text-[#81b64c]" />
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-white">Fərdi Məşq</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#bababa] group-hover:text-[#81b64c]" />
                     </div>
-                  )}
+                  </button>
 
                   <button
                     type="button"
-                    onClick={handleStartDailyChallenge}
-                    disabled={!dailyQuestion || launchingDaily}
-                    className="w-full py-3 px-5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[2px] text-white transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+                    onClick={() => handleSelectTab('olympiad')}
+                    className="p-4 rounded-2xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#f59e0b]/45 flex flex-col justify-between text-left transition-all group"
                   >
-                    {launchingDaily ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        <span>Açılır...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-4 h-4 fill-current" />
-                        <span>Gündəlik Məsələni Həll Et</span>
-                      </>
-                    )}
+                    <Trophy className="w-5 h-5 text-[#f59e0b]" />
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-white">Olimpiada</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#bababa] group-hover:text-[#f59e0b]" />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('lessons')}
+                    className="p-4 rounded-2xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#38bdf8]/45 flex flex-col justify-between text-left transition-all group"
+                  >
+                    <PlayCircle className="w-5 h-5 text-[#38bdf8]" />
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-white">Video Dərslər</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#bababa] group-hover:text-[#38bdf8]" />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('tournament')}
+                    className="p-4 rounded-2xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#81b64c]/45 flex flex-col justify-between text-left transition-all group"
+                  >
+                    <BarChart3 className="w-5 h-5 text-[#8fc458]" />
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-white">Turnir</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#bababa] group-hover:text-[#81b64c]" />
+                    </div>
                   </button>
                 </div>
               </div>
@@ -1167,16 +1140,16 @@ export default function Lobby() {
           {activeTab === 'tournament' && (
             <div className="space-y-6">
               {/* Tournament Top Banner & Quick Join */}
-              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-2xl shrink-0">
-                    🏆
+                  <div className="w-11 h-11 rounded-xl bg-[#2a2825] border border-white/[0.08] flex items-center justify-center text-2xl shrink-0">
+                    🏟️
                   </div>
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h2 className="text-xl sm:text-2xl font-extrabold text-white">
                       Turnir Mərkəzi
                     </h2>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
+                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#81b64c]/15 text-[#8fc458] border border-[#81b64c]/40">
                       30+ İştirakçı Dəstəyi
                     </span>
                   </div>
@@ -1185,7 +1158,7 @@ export default function Lobby() {
                 {/* Quick Tournament Room Join */}
                 <form
                   onSubmit={handleJoinByCode}
-                  className="flex items-center space-x-2 bg-[#262421] border border-[#3d3a36] p-1.5 rounded-lg shrink-0"
+                  className="flex items-center space-x-2 bg-[#181715] border border-white/[0.08] p-1.5 rounded-xl shrink-0"
                 >
                   <input
                     type="text"
@@ -1193,12 +1166,12 @@ export default function Lobby() {
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     placeholder="TURNİR KODU"
-                    className="w-32 bg-transparent px-3 py-1.5 text-xs font-mono font-extrabold text-[#95c662] uppercase placeholder-[#6d6963] focus:outline-none tracking-widest"
+                    className="w-32 bg-transparent px-3 py-1.5 text-xs font-mono font-extrabold text-[#8fc458] uppercase placeholder-[#6d6963] focus:outline-none tracking-widest"
                   />
                   <button
                     type="submit"
                     disabled={joinCode.trim().length !== 6}
-                    className="px-4 py-2 rounded-md bg-[#81b64c] hover:bg-[#95c662] text-white font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-colors"
+                    className="px-4 py-2 rounded-lg bg-[#81b64c] hover:bg-[#8fc458] border-b-2 border-[#5d8734] text-white font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-colors"
                   >
                     Qoşul
                   </button>
@@ -1206,8 +1179,8 @@ export default function Lobby() {
               </div>
 
               {/* Tournament Builder Panel */}
-              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 sm:p-6 shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#3d3a36]">
+              <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
                   <div className="flex items-center space-x-2.5">
                     <Sparkles className="w-5 h-5 text-[#81b64c]" />
                     <h3 className="text-lg font-extrabold text-white">
@@ -1220,7 +1193,7 @@ export default function Lobby() {
                       <Users className="w-4 h-4 text-[#81b64c]" />
                       <span>Maks: 100 Oyunçu</span>
                     </div>
-                    <div className="flex items-center space-x-2 bg-[#262421] border border-[#3d3a36] px-3 py-1.5 rounded-lg">
+                    <div className="flex items-center space-x-2 bg-[#181715] border border-white/[0.08] px-3 py-1.5 rounded-xl">
                       <Clock className="w-4 h-4 text-[#81b64c]" />
                       <span className="text-[#bababa]">Müddət (Dəq):</span>
                       <input
@@ -1229,14 +1202,14 @@ export default function Lobby() {
                         max="180"
                         value={durationMinutes}
                         onChange={(e) => setDurationMinutes(e.target.value)}
-                        className="w-14 bg-[#1f1e1b] border border-[#3d3a36] rounded px-1.5 py-0.5 text-center text-white font-bold focus:outline-none focus:border-[#81b64c]"
+                        className="w-14 bg-[#2a2825] border border-white/[0.08] rounded px-1.5 py-0.5 text-center text-white font-bold focus:outline-none focus:border-[#81b64c]"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Quick Load from Official 30-Question Bank */}
-                <div className="mt-4 p-3.5 bg-[#262421] border border-[#3d3a36] rounded-lg flex flex-wrap items-center justify-between gap-3">
+                <div className="mt-4 p-3.5 bg-[#181715] border border-white/[0.08] rounded-xl flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center space-x-2 text-xs text-[#e5e5e5]">
                     <Zap className="w-4 h-4 text-[#81b64c] shrink-0" />
                     <span>
@@ -1247,14 +1220,14 @@ export default function Lobby() {
                     <button
                       type="button"
                       onClick={() => handleAddFromQuestionBank(3)}
-                      className="px-3 py-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-[#95c662] text-xs font-mono font-bold transition-all"
+                      className="px-3 py-1.5 rounded-lg bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-[#8fc458] text-xs font-mono font-bold transition-all"
                     >
                       + 3 Sual (Blitz)
                     </button>
                     <button
                       type="button"
                       onClick={() => handleAddFromQuestionBank(5)}
-                      className="px-3 py-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-white text-xs font-mono font-bold transition-all"
+                      className="px-3 py-1.5 rounded-lg bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-white text-xs font-mono font-bold transition-all"
                     >
                       + 5 Sual (Klassik)
                     </button>
@@ -1262,8 +1235,8 @@ export default function Lobby() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
-                  {/* Left 7 Cols: Question Form (Title, Problem Statement, Starter Code, Test Cases) */}
-                  <div className="lg:col-span-7 bg-[#262421] border border-[#3d3a36] rounded-xl p-5 space-y-4">
+                  {/* Left 7 Cols */}
+                  <div className="lg:col-span-7 bg-[#181715] border border-white/[0.08] rounded-2xl p-5 space-y-4">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#81b64c] flex items-center space-x-1.5">
                         <FileText className="w-4 h-4" />
@@ -1272,7 +1245,6 @@ export default function Lobby() {
                       <span className="text-[11px] font-mono text-[#bababa]">Python 3</span>
                     </div>
 
-                    {/* Title */}
                     <div>
                       <label className="text-[11px] font-mono text-[#bababa] font-semibold">
                         Sualın Başlığı:
@@ -1282,11 +1254,10 @@ export default function Lobby() {
                         value={qTitle}
                         onChange={(e) => setQTitle(e.target.value)}
                         placeholder="Məs: Ədədlərin Cəmi və ya Two Sum"
-                        className="w-full bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-2.5 text-xs text-white font-mono mt-1 focus:outline-none focus:border-[#81b64c] transition-colors"
+                        className="w-full bg-[#21201d] border border-white/[0.08] rounded-xl p-2.5 text-xs text-white font-mono mt-1 focus:outline-none focus:border-[#81b64c] transition-colors"
                       />
                     </div>
 
-                    {/* Problem Statement */}
                     <div>
                       <label className="text-[11px] font-mono text-[#bababa] font-semibold">
                         Məsələnin Şərti (Problem Statement):
@@ -1296,11 +1267,10 @@ export default function Lobby() {
                         value={qStatement}
                         onChange={(e) => setQStatement(e.target.value)}
                         placeholder="Məsələnin mətnini, qaydalarını və məhdudiyyətlərini qeyd edin..."
-                        className="w-full bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-2.5 text-xs text-[#e5e5e5] mt-1 focus:outline-none focus:border-[#81b64c] font-sans whitespace-pre-wrap resize-y leading-relaxed"
+                        className="w-full bg-[#21201d] border border-white/[0.08] rounded-xl p-2.5 text-xs text-[#e5e5e5] mt-1 focus:outline-none focus:border-[#81b64c] font-sans whitespace-pre-wrap resize-y leading-relaxed"
                       />
                     </div>
 
-                    {/* Starter Code */}
                     <div>
                       <label className="text-[11px] font-mono text-[#bababa] font-semibold">
                         Başlanğıc Kodu (Starter Code):
@@ -1309,11 +1279,10 @@ export default function Lobby() {
                         rows={3}
                         value={qBaseCode}
                         onChange={(e) => setQBaseCode(e.target.value)}
-                        className="w-full bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-2.5 text-xs text-[#95c662] font-mono mt-1 focus:outline-none focus:border-[#81b64c]"
+                        className="w-full bg-[#21201d] border border-white/[0.08] rounded-xl p-2.5 text-xs text-[#8fc458] font-mono mt-1 focus:outline-none focus:border-[#81b64c]"
                       />
                     </div>
 
-                    {/* Test Cases */}
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-[11px] font-mono text-[#bababa] font-semibold flex items-center space-x-1.5">
@@ -1323,7 +1292,7 @@ export default function Lobby() {
                         <button
                           type="button"
                           onClick={handleAddTestCase}
-                          className="text-[11px] font-mono text-[#95c662] hover:text-white flex items-center space-x-1 px-2.5 py-1 rounded bg-[#312e2b] border border-[#3d3a36] hover:border-[#81b64c] transition-colors"
+                          className="text-[11px] font-mono text-[#8fc458] hover:text-white flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#2a2825] border border-white/[0.08] hover:border-[#81b64c]/45 transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Test Əlavə Et</span>
@@ -1334,9 +1303,9 @@ export default function Lobby() {
                         {qTestCases.map((tc, idx) => (
                           <div
                             key={idx}
-                            className="bg-[#1f1e1b] border border-[#3d3a36] rounded-lg p-3 space-y-2"
+                            className="bg-[#21201d] border border-white/[0.08] rounded-xl p-3 space-y-2"
                           >
-                            <div className="flex items-center justify-between border-b border-[#3d3a36] pb-1.5">
+                            <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
                               <span className="text-[11px] font-mono text-[#81b64c] font-bold">
                                 Test #{idx + 1}
                               </span>
@@ -1344,7 +1313,7 @@ export default function Lobby() {
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveTestCase(idx)}
-                                  className="text-[#bababa] hover:text-rose-400 p-1 transition-colors rounded"
+                                  className="text-[#bababa] hover:text-[#ef4444] p-1 transition-colors rounded"
                                   title="Testi sil"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1364,7 +1333,7 @@ export default function Lobby() {
                                     handleUpdateTestCase(idx, 'input', e.target.value)
                                   }
                                   placeholder={`5\n1 2 3 4 5`}
-                                  className="w-full bg-[#262421] border border-[#3d3a36] rounded-lg p-2 text-xs font-mono text-white focus:outline-none focus:border-[#81b64c] whitespace-pre resize-y"
+                                  className="w-full bg-[#181715] border border-white/[0.08] rounded-lg p-2 text-xs font-mono text-white focus:outline-none focus:border-[#81b64c] whitespace-pre resize-y"
                                 />
                               </div>
 
@@ -1379,7 +1348,7 @@ export default function Lobby() {
                                     handleUpdateTestCase(idx, 'expectedOutput', e.target.value)
                                   }
                                   placeholder="15"
-                                  className="w-full bg-[#262421] border border-[#3d3a36] rounded-lg p-2 text-xs font-mono text-[#95c662] focus:outline-none focus:border-[#81b64c] whitespace-pre resize-y"
+                                  className="w-full bg-[#181715] border border-white/[0.08] rounded-lg p-2 text-xs font-mono text-[#8fc458] focus:outline-none focus:border-[#81b64c] whitespace-pre resize-y"
                                 />
                               </div>
                             </div>
@@ -1391,17 +1360,17 @@ export default function Lobby() {
                     <button
                       type="button"
                       onClick={handleAddQuestionToTournament}
-                      className="w-full py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-white transition-colors flex items-center justify-center space-x-1.5"
+                      className="w-full py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-white transition-colors flex items-center justify-center space-x-1.5"
                     >
                       <Plus className="w-4 h-4 text-[#81b64c]" />
                       <span>Sualı Turnir Siyahısına Əlavə Et</span>
                     </button>
                   </div>
 
-                  {/* Right 5 Cols: Added Questions & Launch Button */}
-                  <div className="lg:col-span-5 flex flex-col justify-between bg-[#262421] border border-[#3d3a36] rounded-xl p-5">
+                  {/* Right 5 Cols */}
+                  <div className="lg:col-span-5 flex flex-col justify-between bg-[#181715] border border-white/[0.08] rounded-2xl p-5">
                     <div>
-                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#bababa] pb-3 border-b border-[#3d3a36] flex items-center justify-between">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#bababa] pb-3 border-b border-white/[0.08] flex items-center justify-between">
                         <span>Turnir Sualları</span>
                         <span className="text-[#81b64c] font-mono">
                           {tournamentQuestions.length} Sual
@@ -1417,7 +1386,7 @@ export default function Lobby() {
                           {tournamentQuestions.map((q, idx) => (
                             <div
                               key={idx}
-                              className="bg-[#312e2b] border border-[#3d3a36] rounded-lg p-3 flex items-center justify-between"
+                              className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-3 flex items-center justify-between"
                             >
                               <div className="min-w-0 pr-2">
                                 <span className="text-xs font-bold text-white block truncate">
@@ -1430,7 +1399,7 @@ export default function Lobby() {
                               <button
                                 type="button"
                                 onClick={() => handleRemoveQuestionFromTournament(idx)}
-                                className="text-[#bababa] hover:text-rose-400 p-1 transition-colors shrink-0"
+                                className="text-[#bababa] hover:text-[#ef4444] p-1 transition-colors shrink-0"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -1444,7 +1413,7 @@ export default function Lobby() {
                       type="button"
                       onClick={handleCreateTournament}
                       disabled={isCreatingTournament || tournamentQuestions.length === 0}
-                      className="mt-6 w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-40"
+                      className="mt-6 w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-40"
                     >
                       {isCreatingTournament ? (
                         <>

@@ -49,7 +49,7 @@ export default function OlympiadPage({ session }) {
 
   if (session && user) {
     return (
-      <div className="min-h-screen bg-[#262421] text-white flex flex-col md:flex-row">
+      <div className="min-h-screen bg-[#181715] text-white flex flex-col md:flex-row">
         <AppSidebar
           activeTab="olympiad"
           onSelectTab={(tab) => {
@@ -73,8 +73,8 @@ export default function OlympiadPage({ session }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#262421] text-white">
-      <header className="bg-[#1f1e1b] border-b border-[#3d3a36] px-4 sm:px-6 py-3 flex items-center justify-between">
+    <div className="min-h-screen bg-[#181715] text-white">
+      <header className="bg-[#21201d] border-b border-white/[0.08] px-4 sm:px-6 py-3 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-lg bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center text-lg">
             <span>⚔️</span>
@@ -86,7 +86,7 @@ export default function OlympiadPage({ session }) {
 
         <Link
           to="/"
-          className="px-3.5 py-2 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-xs font-bold text-[#bababa] hover:text-white transition-colors"
+          className="px-3.5 py-2 rounded-lg bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-xs font-bold text-[#bababa] hover:text-white transition-colors"
         >
           ← Əsas Səhifə
         </Link>

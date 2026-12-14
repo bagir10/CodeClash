@@ -12,6 +12,8 @@ import {
   Sparkles,
   Filter,
   ChevronRight,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
@@ -184,6 +186,7 @@ export default function VideoLessons({ user }) {
   const [selectedCategory, setSelectedCategory] = useState('Hamısı');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLaunchingPractice, setIsLaunchingPractice] = useState(false);
+  const [playlistCollapsed, setPlaylistCollapsed] = useState(false);
 
   const [watchedIds, setWatchedIds] = useState(() => {
     try {
@@ -435,46 +438,59 @@ export default function VideoLessons({ user }) {
   const isMp4 = activeLesson ? isDirectVideoFile(activeLesson.video_url) : false;
 
   return (
-    <div className="space-y-6 select-none">
-      {/* Top Header Banner */}
-      <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-5 select-none">
+      {/* Top Header Banner (Single-Line Heading, No Subtitle) */}
+      <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-lg bg-[#262421] border border-[#3d3a36] flex items-center justify-center text-2xl shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#2a2825] border border-white/[0.08] flex items-center justify-center text-xl shrink-0">
             🎬
           </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-              Video Dərslər
-            </h2>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
-              Öyrən & Məşq Et
-            </span>
-          </div>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+            Video Dərslər
+          </h2>
         </div>
 
-        {/* Course Completion Bar */}
-        <div className="bg-[#262421] border border-[#3d3a36] rounded-lg px-4 py-2.5 min-w-[210px]">
-          <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="text-[#bababa] font-semibold">Tamamlanma</span>
-            <span className="font-mono font-bold text-[#81b64c]">
-              {watchedCount}/{lessons.length} ({progressPercent}%)
-            </span>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Course Completion Bar */}
+          <div className="bg-[#181715] border border-white/[0.08] rounded-xl px-4 py-2.5 min-w-[210px]">
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="text-[#bababa] font-semibold">Tamamlanma</span>
+              <span className="font-mono font-bold text-[#8fc458]">
+                {watchedCount}/{lessons.length} ({progressPercent}%)
+              </span>
+            </div>
+            <div className="w-full h-2 bg-[#2a2825] rounded-full overflow-hidden border border-white/[0.08]">
+              <div
+                className="h-full bg-[#81b64c] transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 bg-[#1f1e1b] rounded-full overflow-hidden border border-[#3d3a36]">
-            <div
-              className="h-full bg-[#81b64c] transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
+
+          <button
+            type="button"
+            onClick={() => setPlaylistCollapsed((prev) => !prev)}
+            className="hidden lg:flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-xs font-bold text-[#bababa] hover:text-white transition-colors"
+          >
+            {playlistCollapsed ? (
+              <>
+                <PanelRightOpen className="w-4 h-4 text-[#81b64c]" />
+                <span>Siyahını Aç</span>
+              </>
+            ) : (
+              <>
+                <PanelRightClose className="w-4 h-4 text-[#81b64c]" />
+                <span>Teatr Rejimi</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Main Split Layout: Player (Left 8 cols) + Playlist (Right 4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: 16:9 VIDEO PLAYER & LESSON DETAILS */}
-        <div className="lg:col-span-8 space-y-4">
-          {/* 16:9 Responsive Video Player */}
-          <div className="bg-[#1f1e1b] border border-[#3d3a36] rounded-xl overflow-hidden shadow-xl">
+      {/* Main Split Layout: Theater Video Player + Collapsible Playlist */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className={`${playlistCollapsed ? 'lg:col-span-12' : 'lg:col-span-8'} space-y-4`}>
+          <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl">
             <div className="aspect-video w-full bg-black relative">
               {activeLesson && isMp4 ? (
                 <video
@@ -496,17 +512,16 @@ export default function VideoLessons({ user }) {
               )}
             </div>
 
-            {/* Lesson Metadata & Action Bar */}
             {activeLesson && (
-              <div className="p-5 bg-[#312e2b] border-t border-[#3d3a36] space-y-4">
+              <div className="p-5 bg-[#2a2825] border-t border-white/[0.08] space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded bg-[#262421] border border-[#3d3a36] text-[11px] font-bold text-[#bababa]">
+                      <span className="px-2.5 py-0.5 rounded-md bg-[#181715] border border-white/[0.08] text-[11px] font-bold text-[#bababa]">
                         {activeLesson.category}
                       </span>
                       <span
-                        className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${getDifficultyBadgeClass(
+                        className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${getDifficultyBadgeClass(
                           activeLesson.difficulty
                         )}`}
                       >
@@ -522,14 +537,13 @@ export default function VideoLessons({ user }) {
                     </h3>
                   </div>
 
-                  {/* Watched Toggle Button */}
                   <button
                     type="button"
                     onClick={() => toggleWatched(activeLesson.id)}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center space-x-1.5 border transition-all ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 border transition-all ${
                       isWatched
-                        ? 'bg-[#769656]/25 border-[#81b64c] text-[#95c662]'
-                        : 'bg-[#262421] border-[#3d3a36] text-[#bababa] hover:text-white hover:border-[#524e48]'
+                        ? 'bg-[#81b64c]/20 border-[#81b64c]/45 text-[#8fc458]'
+                        : 'bg-[#181715] border-white/[0.08] text-[#bababa] hover:text-white hover:bg-[#33302c]'
                     }`}
                   >
                     {isWatched ? (
@@ -546,8 +560,7 @@ export default function VideoLessons({ user }) {
                   </button>
                 </div>
 
-                {/* Summary Notes */}
-                <div className="bg-[#262421] border border-[#3d3a36] rounded-lg p-4 space-y-1.5">
+                <div className="bg-[#181715] border border-white/[0.08] rounded-xl p-4 space-y-1.5">
                   <div className="flex items-center space-x-1.5 text-xs font-bold text-[#bababa] uppercase tracking-wider">
                     <BookOpen className="w-3.5 h-3.5 text-[#81b64c]" />
                     <span>Dərsin Xülasəsi</span>
@@ -557,7 +570,6 @@ export default function VideoLessons({ user }) {
                   </p>
                 </div>
 
-                {/* Primary CTA: Jump Straight into Matching Practice Problem */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div className="flex items-center space-x-2 text-xs text-[#bababa]">
                     <Sparkles className="w-4 h-4 text-[#81b64c] shrink-0" />
@@ -570,7 +582,7 @@ export default function VideoLessons({ user }) {
                     type="button"
                     onClick={handleStartTopicPractice}
                     disabled={isLaunchingPractice}
-                    className="px-5 py-3 rounded-lg bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white font-extrabold text-xs sm:text-sm tracking-wide transition-all flex items-center justify-center space-x-2 shrink-0 shadow-lg disabled:opacity-50"
+                    className="px-5 py-3 rounded-xl bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white font-extrabold text-xs sm:text-sm tracking-wide transition-all flex items-center justify-center space-x-2 shrink-0 shadow-lg disabled:opacity-50"
                   >
                     {isLaunchingPractice ? (
                       <>
@@ -590,133 +602,131 @@ export default function VideoLessons({ user }) {
           </div>
         </div>
 
-        {/* RIGHT / BOTTOM COLUMN: PLAYLIST SIDEBAR */}
-        <div className="lg:col-span-4 bg-[#312e2b] border border-[#3d3a36] rounded-xl overflow-hidden flex flex-col max-h-[680px]">
-          {/* Playlist Header & Search */}
-          <div className="p-4 bg-[#1f1e1b] border-b border-[#3d3a36] space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-extrabold text-white flex items-center space-x-2">
-                <Play className="w-4 h-4 text-[#81b64c] fill-current" />
-                <span>Dərs Proqramı</span>
-              </h4>
-              <span className="text-xs font-mono text-[#bababa]">
-                {filteredLessons.length} Dərs
-              </span>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-[#bababa] absolute left-3 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Dərs və ya mövzu axtar..."
-                className="w-full bg-[#262421] border border-[#3d3a36] rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-[#8a8680] focus:outline-none focus:border-[#81b64c]"
-              />
-            </div>
-
-            {/* Topic Filter Pills */}
-            <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 scrollbar-none">
-              <Filter className="w-3.5 h-3.5 text-[#bababa] shrink-0 mr-0.5" />
-              {TOPIC_CATEGORIES.map((cat) => {
-                const isSelected = selectedCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold shrink-0 transition-all ${
-                      isSelected
-                        ? 'bg-[#81b64c] text-white'
-                        : 'bg-[#262421] border border-[#3d3a36] text-[#bababa] hover:text-white'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Categorized Lessons List */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-4">
-            {filteredLessons.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#bababa]">
-                Axtarışa uyğun video dərs tapılmadı.
+        {/* COLLAPSIBLE PLAYLIST SIDEBAR */}
+        {!playlistCollapsed && (
+          <div className="lg:col-span-4 bg-[#21201d] border border-white/[0.08] rounded-2xl overflow-hidden flex flex-col max-h-[680px]">
+            <div className="p-4 bg-[#1b1a17] border-b border-white/[0.08] space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-extrabold text-white flex items-center space-x-2">
+                  <Play className="w-4 h-4 text-[#81b64c] fill-current" />
+                  <span>Dərs Proqramı</span>
+                </h4>
+                <span className="text-xs font-mono text-[#bababa]">
+                  {filteredLessons.length} Dərs
+                </span>
               </div>
-            ) : (
-              Object.entries(groupedFilteredLessons).map(([catName, catLessons]) => (
-                <div key={catName} className="space-y-1.5">
-                  <div className="px-2 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#bababa]">
-                    <span>{catName}</span>
-                    <span className="font-mono text-[#8a8680]">{catLessons.length}</span>
-                  </div>
 
-                  <div className="space-y-1.5">
-                    {catLessons.map((lesson) => {
-                      const isActive = activeLesson?.id === lesson.id;
-                      const done = watchedIds.includes(lesson.id);
+              <div className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-[#bababa] absolute left-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Dərs və ya mövzu axtar..."
+                  className="w-full bg-[#181715] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-[#8a8680] focus:outline-none focus:border-[#81b64c]"
+                />
+              </div>
 
-                      return (
-                        <button
-                          key={lesson.id}
-                          type="button"
-                          onClick={() => setSelectedLessonId(lesson.id)}
-                          className={`w-full text-left p-3 rounded-lg border transition-all flex items-start space-x-2.5 group ${
-                            isActive
-                              ? 'bg-[#262421] border-[#81b64c] shadow-sm'
-                              : 'bg-[#262421]/60 border-[#3d3a36] hover:bg-[#262421] hover:border-[#524e48]'
-                          }`}
-                        >
-                          <div className="mt-0.5 shrink-0">
-                            {done ? (
-                              <CheckCircle2 className="w-4 h-4 text-[#81b64c]" />
-                            ) : isActive ? (
-                              <Play className="w-4 h-4 text-[#81b64c] fill-current" />
-                            ) : (
-                              <Circle className="w-4 h-4 text-[#6d6963] group-hover:text-[#bababa]" />
-                            )}
-                          </div>
+              <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 scrollbar-none">
+                <Filter className="w-3.5 h-3.5 text-[#bababa] shrink-0 mr-0.5" />
+                {TOPIC_CATEGORIES.map((cat) => {
+                  const isSelected = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 transition-all border ${
+                        isSelected
+                          ? 'bg-[#81b64c] border-[#5d8734] text-white'
+                          : 'bg-[#181715] border-white/[0.08] text-[#bababa] hover:text-white'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                          <div className="flex-1 min-w-0">
-                            <p
-                              className={`text-xs font-bold leading-snug line-clamp-2 ${
-                                isActive ? 'text-white' : 'text-[#e5e5e5]'
-                              }`}
-                            >
-                              {lesson.title}
-                            </p>
-                            <div className="flex items-center space-x-2 mt-1.5 text-[10px]">
-                              <span
-                                className={`px-1.5 py-0.5 rounded font-bold ${getDifficultyBadgeClass(
-                                  lesson.difficulty
-                                )}`}
-                              >
-                                {lesson.difficulty}
-                              </span>
-                              <span className="text-[#bababa] font-mono">
-                                {lesson.duration}
-                              </span>
-                            </div>
-                          </div>
-
-                          <ChevronRight
-                            className={`w-4 h-4 shrink-0 mt-1 transition-transform ${
-                              isActive
-                                ? 'text-[#81b64c] translate-x-0.5'
-                                : 'text-[#5c5852] group-hover:text-[#bababa]'
-                            }`}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              {filteredLessons.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#bababa]">
+                  Axtarışa uyğun video dərs tapılmadı.
                 </div>
-              ))
-            )}
+              ) : (
+                Object.entries(groupedFilteredLessons).map(([catName, catLessons]) => (
+                  <div key={catName} className="space-y-1.5">
+                    <div className="px-2 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#bababa]">
+                      <span>{catName}</span>
+                      <span className="font-mono text-[#8a8680]">{catLessons.length}</span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {catLessons.map((lesson) => {
+                        const isActive = activeLesson?.id === lesson.id;
+                        const done = watchedIds.includes(lesson.id);
+
+                        return (
+                          <button
+                            key={lesson.id}
+                            type="button"
+                            onClick={() => setSelectedLessonId(lesson.id)}
+                            className={`w-full text-left p-3 rounded-xl border transition-all flex items-start space-x-2.5 group ${
+                              isActive
+                                ? 'bg-[#2a2825] border-[#81b64c]/45 shadow-sm'
+                                : 'bg-[#181715] border-white/[0.08] hover:bg-[#2a2825]'
+                            }`}
+                          >
+                            <div className="mt-0.5 shrink-0">
+                              {done ? (
+                                <CheckCircle2 className="w-4 h-4 text-[#81b64c]" />
+                              ) : isActive ? (
+                                <Play className="w-4 h-4 text-[#81b64c] fill-current" />
+                              ) : (
+                                <Circle className="w-4 h-4 text-[#6d6963] group-hover:text-[#bababa]" />
+                              )}
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <p
+                                className={`text-xs font-bold leading-snug line-clamp-2 ${
+                                  isActive ? 'text-white' : 'text-[#e5e5e5]'
+                                }`}
+                              >
+                                {lesson.title}
+                              </p>
+                              <div className="flex items-center space-x-2 mt-1.5 text-[10px]">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded font-bold ${getDifficultyBadgeClass(
+                                    lesson.difficulty
+                                  )}`}
+                                >
+                                  {lesson.difficulty}
+                                </span>
+                                <span className="text-[#bababa] font-mono">
+                                  {lesson.duration}
+                                </span>
+                              </div>
+                            </div>
+
+                            <ChevronRight
+                              className={`w-4 h-4 shrink-0 mt-1 transition-transform ${
+                                isActive
+                                  ? 'text-[#81b64c] translate-x-0.5'
+                                  : 'text-[#5c5852] group-hover:text-[#bababa]'
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -285,7 +285,7 @@ export default function App() {
   // Sleek Chess.com dark-green loading splash
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#262421] flex flex-col items-center justify-center space-y-4">
+      <div className="min-h-screen bg-[#181715] flex flex-col items-center justify-center space-y-4">
         <div className="w-12 h-12 rounded-xl bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center shadow-lg text-2xl animate-pulse">
           <span>⚔️</span>
         </div>

@@ -9,23 +9,22 @@ function getLeagueInfo(elo) {
   if (elo >= 1500) {
     return {
       label: 'Usta',
-      cls: 'bg-[#769656]/25 text-[#95c662] border border-[#769656]/60',
+      cls: 'bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45',
     };
   }
   if (elo >= 1300) {
     return {
       label: 'Peşəkar',
-      cls: 'bg-amber-950/60 text-amber-300 border border-amber-500/40',
+      cls: 'bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/40',
     };
   }
   return {
     label: 'Həvəskar',
-    cls: 'bg-[#262421] text-[#bababa] border border-[#3d3a36]',
+    cls: 'bg-[#181715] text-[#bababa] border border-white/[0.08]',
   };
 }
 
 function buildChartPoints(matches, currentElo) {
-  // Ordered chronologically (oldest -> newest)
   const chronological = [...matches]
     .filter((m) => typeof m.eloAfter === 'number' && m.mode !== 'bot')
     .reverse();
@@ -33,7 +32,6 @@ function buildChartPoints(matches, currentElo) {
   let values = chronological.map((m) => m.eloAfter);
 
   if (values.length < 2) {
-    // Baseline curve when fewer than 2 ranked matches exist
     const base = Math.max(800, currentElo - 15);
     values = [base, Math.round((base + currentElo) / 2), currentElo];
   }
@@ -59,7 +57,15 @@ function buildChartPoints(matches, currentElo) {
   const polyline = points.map((p) => `${p.x},${p.y}`).join(' ');
   const area = `${points[0].x},${height} ${polyline} ${points[points.length - 1].x},${height}`;
 
-  return { points, polyline, area, minVal: Math.min(...values), maxVal: Math.max(...values), width, height };
+  return {
+    points,
+    polyline,
+    area,
+    minVal: Math.min(...values),
+    maxVal: Math.max(...values),
+    width,
+    height,
+  };
 }
 
 export default function PlayerProfileModal({ player, currentUser, onClose }) {
@@ -89,7 +95,6 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
         // Fallback below
       }
 
-      // Query Supabase `matches` directly as well with graceful fallback
       let supabaseMatches = [];
       try {
         const { data: rows, error } = await supabase
@@ -108,7 +113,10 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
               opponentName: (isP1 ? m.player2_name : m.player1_name) || 'Rəqib',
               result: won ? 'win' : 'loss',
               eloDelta: Number(isP1 ? m.player1_elo_delta : m.player2_elo_delta) || 0,
-              eloAfter: Number(isP1 ? m.player1_elo_after : m.player2_elo_after) || player.elo || 1200,
+              eloAfter:
+                Number(isP1 ? m.player1_elo_after : m.player2_elo_after) ||
+                player.elo ||
+                1200,
               mode: m.mode || '1v1',
               playedAt: m.created_at || new Date().toISOString(),
             };
@@ -165,17 +173,17 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 select-none"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 select-none"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-[#312e2b] border border-[#3d3a36] rounded-2xl overflow-hidden shadow-2xl"
+        className="w-full max-w-xl bg-[#21201d] border border-white/[0.08] rounded-2xl overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Profile Header */}
-        <div className="bg-[#1f1e1b] border-b border-[#3d3a36] px-6 py-4 flex items-center justify-between">
+        <div className="bg-[#1b1a17] border-b border-white/[0.08] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-[#312e2b] border border-[#81b64c]/60 flex items-center justify-center text-xl font-extrabold text-[#81b64c] shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[#2a2825] border border-[#81b64c]/45 flex items-center justify-center text-xl font-extrabold text-[#81b64c] shrink-0">
               {(player.username || 'O').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -183,11 +191,11 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
                 <h3 className="text-lg font-extrabold text-white truncate">
                   {player.username || 'Oyunçu'}
                 </h3>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${league.cls}`}>
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${league.cls}`}>
                   {league.label}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-xs font-mono text-[#95c662] font-bold mt-0.5">
+              <div className="flex items-center gap-1.5 text-xs font-mono text-[#8fc458] font-bold mt-0.5">
                 <Shield className="w-3.5 h-3.5" />
                 <span>{profileData.elo} Elo</span>
               </div>
@@ -197,7 +205,7 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg bg-[#262421] hover:bg-[#3d3a36] border border-[#3d3a36] text-[#bababa] hover:text-white transition-colors"
+            className="p-2 rounded-xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-[#bababa] hover:text-white transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -205,25 +213,24 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
 
         {/* Body */}
         <div className="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-          {/* Win / Loss / Win Rate Cards */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 text-center">
+            <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-3 text-center">
               <span className="text-[10px] font-bold uppercase text-[#bababa] block">
                 Qələbə
               </span>
-              <span className="text-lg font-extrabold font-mono text-[#81b64c]">
+              <span className="text-lg font-extrabold font-mono text-[#8fc458]">
                 {profileData.wins}
               </span>
             </div>
-            <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 text-center">
+            <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-3 text-center">
               <span className="text-[10px] font-bold uppercase text-[#bababa] block">
                 Məğlubiyyət
               </span>
-              <span className="text-lg font-extrabold font-mono text-rose-400">
+              <span className="text-lg font-extrabold font-mono text-[#ef4444]">
                 {profileData.losses}
               </span>
             </div>
-            <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 text-center">
+            <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-3 text-center">
               <span className="text-[10px] font-bold uppercase text-[#bababa] block">
                 Qələbə Faizi
               </span>
@@ -233,8 +240,8 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
             </div>
           </div>
 
-          {/* Lightweight SVG Elo Change Chart */}
-          <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 space-y-2">
+          {/* Smooth SVG Elo Change Chart */}
+          <div className="bg-[#181715] border border-white/[0.08] rounded-xl p-4 space-y-2">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="flex items-center gap-1.5 text-white">
                 <TrendingUp className="w-4 h-4 text-[#81b64c]" />
@@ -268,8 +275,8 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
                     cx={pt.x}
                     cy={pt.y}
                     r="3.5"
-                    fill="#95c662"
-                    stroke="#262421"
+                    fill="#8fc458"
+                    stroke="#181715"
                     strokeWidth="1.5"
                   />
                 ))}
@@ -281,7 +288,7 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs font-bold text-white">
               <span className="flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-amber-400" />
+                <Trophy className="w-4 h-4 text-[#f59e0b]" />
                 <span>Son Matçlar</span>
               </span>
               <span className="font-mono text-[11px] text-[#bababa]">
@@ -294,7 +301,7 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
                 Matç tarixçəsi yüklənir...
               </div>
             ) : profileData.recentMatches.length === 0 ? (
-              <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-6 text-center text-xs text-[#bababa]">
+              <div className="bg-[#181715] border border-white/[0.08] rounded-xl p-6 text-center text-xs text-[#bababa]">
                 Hələ qeydə alınmış matç tarixçəsi yoxdur.
               </div>
             ) : (
@@ -311,26 +318,26 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
                   return (
                     <div
                       key={m.id || idx}
-                      className="bg-[#262421] border border-[#3d3a36] rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                      className="bg-[#2a2825] border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0">
                         <span className="font-bold text-white truncate block">
                           vs {m.opponentName || 'Rəqib'}
                         </span>
-                        <span className="text-[10px] font-mono text-[#8a8680] flex items-center gap-1 mt-0.5">
+                        <span className="text-[10px] font-mono text-[#bababa] flex items-center gap-1 mt-0.5">
                           <Calendar className="w-3 h-3" />
                           <span>
-                            {new Date(m.playedAt || Date.now()).toLocaleDateString()}
+                            {m.playedAt ? new Date(m.playedAt).toLocaleDateString() : '—'}
                           </span>
                         </span>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0 font-mono">
                         <span
-                          className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                          className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
                             isWin
-                              ? 'bg-[#769656]/25 text-[#95c662] border border-[#769656]/50'
-                              : 'bg-rose-950/70 text-rose-300 border border-rose-500/40'
+                              ? 'bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45'
+                              : 'bg-[#ef4444]/15 text-rose-300 border border-[#ef4444]/40'
                           }`}
                         >
                           {isWin ? 'Qələbə' : 'Məğlubiyyət'}
@@ -340,8 +347,8 @@ export default function PlayerProfileModal({ player, currentUser, onClose }) {
                             m.mode === 'bot'
                               ? 'text-[#bababa] text-[10px]'
                               : m.eloDelta >= 0
-                              ? 'text-[#81b64c]'
-                              : 'text-rose-400'
+                              ? 'text-[#8fc458]'
+                              : 'text-[#ef4444]'
                           }`}
                         >
                           {deltaStr}

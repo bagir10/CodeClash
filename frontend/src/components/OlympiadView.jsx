@@ -112,7 +112,7 @@ function renderHighlightedPython(code) {
           }
           if (keywords.has(tok)) {
             return (
-              <span key={tokIdx} className="text-[#95c662] font-bold">
+              <span key={tokIdx} className="text-[#8fc458] font-bold">
                 {tok}
               </span>
             );
@@ -896,7 +896,7 @@ export default function OlympiadView() {
   return (
     <div className="space-y-6">
       {/* Top Section Header (Clean Single-Line Heading, No Subtitle, Only 2 Tabs) */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#3d3a36] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center text-white shadow">
             <Trophy className="w-5 h-5" />
@@ -905,14 +905,14 @@ export default function OlympiadView() {
         </div>
 
         {/* 2 Clean Main Tabs: Şagird Girişi & Müəllim Paneli */}
-        <div className="flex flex-wrap items-center gap-2 bg-[#1f1e1b] border border-[#3d3a36] p-1 rounded-xl">
+        <div className="flex flex-wrap items-center gap-2 bg-[#181715] border border-white/[0.08] p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setActiveSubTab('student')}
             className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-2 ${
               activeSubTab === 'student'
                 ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
-                : 'text-[#bababa] hover:text-white hover:bg-[#312e2b]'
+                : 'text-[#bababa] hover:text-white hover:bg-[#21201d]'
             }`}
           >
             <UserCheck className="w-3.5 h-3.5" />
@@ -924,7 +924,7 @@ export default function OlympiadView() {
             className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-2 ${
               activeSubTab === 'admin'
                 ? 'bg-[#81b64c] text-white border-b-2 border-[#5d8734]'
-                : 'text-[#bababa] hover:text-white hover:bg-[#312e2b]'
+                : 'text-[#bababa] hover:text-white hover:bg-[#21201d]'
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
@@ -939,9 +939,9 @@ export default function OlympiadView() {
       {activeSubTab === 'student' && (
         <div>
           {!student ? (
-            <div className="max-w-3xl mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 shadow-xl space-y-6">
+            <div className="max-w-3xl mx-auto bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-6">
               {/* Toggle Login vs Register */}
-              <div className="grid grid-cols-2 gap-2 bg-[#1f1e1b] p-1.5 rounded-xl border border-[#3d3a36]">
+              <div className="grid grid-cols-2 gap-2 bg-[#181715] p-1.5 rounded-xl border border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => {
@@ -995,7 +995,7 @@ export default function OlympiadView() {
                       value={loginUtis}
                       onChange={(e) => setLoginUtis(e.target.value.replace(/\D/g, ''))}
                       placeholder="1234567"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm font-mono text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm font-mono text-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1008,13 +1008,13 @@ export default function OlympiadView() {
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={authLoading}
-                    className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all disabled:opacity-50"
+                    className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all disabled:opacity-50"
                   >
                     {authLoading ? 'Yoxlanılır...' : 'Daxil Ol'}
                   </button>
@@ -1030,7 +1030,7 @@ export default function OlympiadView() {
                         value={regForm.first_name}
                         onChange={(e) => setRegForm({ ...regForm, first_name: e.target.value })}
                         placeholder="Əli"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1043,7 +1043,7 @@ export default function OlympiadView() {
                         value={regForm.last_name}
                         onChange={(e) => setRegForm({ ...regForm, last_name: e.target.value })}
                         placeholder="Məmmədov"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1056,7 +1056,7 @@ export default function OlympiadView() {
                         value={regForm.father_name}
                         onChange={(e) => setRegForm({ ...regForm, father_name: e.target.value })}
                         placeholder="Vəli"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1085,10 +1085,10 @@ export default function OlympiadView() {
                           setCitySearchOpen(true);
                         }}
                         placeholder="Axtar və ya yaz (məs: Bakı)"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                       {citySearchOpen && filteredRegions.length > 0 && (
-                        <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-[#1f1e1b] border border-[#3d3a36] rounded-xl shadow-2xl z-30">
+                        <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-[#181715] border border-white/[0.08] rounded-xl shadow-2xl z-30">
                           {filteredRegions.map((region) => (
                             <button
                               key={region}
@@ -1105,7 +1105,7 @@ export default function OlympiadView() {
                                 }));
                                 setCitySearchOpen(false);
                               }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#312e2b] hover:text-[#95c662] transition-colors"
+                              className="w-full text-left px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#21201d] hover:text-[#8fc458] transition-colors"
                             >
                               {region}
                             </button>
@@ -1124,7 +1124,7 @@ export default function OlympiadView() {
                         onChange={(e) =>
                           setRegForm({ ...regForm, education_office: e.target.value })
                         }
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       >
                         <option value="">Təhsil idarəsini seçin...</option>
                         {EDUCATION_OFFICES.map((office) => (
@@ -1146,7 +1146,7 @@ export default function OlympiadView() {
                       value={regForm.school}
                       onChange={(e) => setRegForm({ ...regForm, school: e.target.value })}
                       placeholder="Məs: Bakı 132-134 nömrəli məktəb"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                     />
                   </div>
 
@@ -1158,7 +1158,7 @@ export default function OlympiadView() {
                       <select
                         value={regForm.grade}
                         onChange={(e) => setRegForm({ ...regForm, grade: e.target.value })}
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       >
                         {[6, 7, 8, 9, 10, 11].map((g) => (
                           <option key={g} value={String(g)}>
@@ -1177,7 +1177,7 @@ export default function OlympiadView() {
                         value={regForm.phone}
                         onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
                         placeholder="+994 50 123 45 67"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1190,7 +1190,7 @@ export default function OlympiadView() {
                         value={regForm.email}
                         onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
                         placeholder="shagird@mail.az"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1210,7 +1210,7 @@ export default function OlympiadView() {
                           setRegForm({ ...regForm, utis_code: e.target.value.replace(/\D/g, '') })
                         }
                         placeholder="1234567"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1224,7 +1224,7 @@ export default function OlympiadView() {
                         value={regForm.password}
                         onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
                         placeholder="••••••"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1232,7 +1232,7 @@ export default function OlympiadView() {
                   <button
                     type="submit"
                     disabled={authLoading}
-                    className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all disabled:opacity-50"
+                    className="w-full py-3.5 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all disabled:opacity-50"
                   >
                     {authLoading ? 'Qeydiyyat Aparılır...' : 'Qeydiyyatı Tamamla'}
                   </button>
@@ -1242,9 +1242,9 @@ export default function OlympiadView() {
           ) : (
             <div className="space-y-5">
               {/* Compact Logged-in Student Header with Çıxış button */}
-              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#81b64c]/20 border border-[#81b64c]/50 flex items-center justify-center text-[#95c662] font-black text-sm shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#81b64c]/20 border border-[#81b64c]/50 flex items-center justify-center text-[#8fc458] font-black text-sm shrink-0">
                     {student.first_name?.charAt(0)}
                     {student.last_name?.charAt(0)}
                   </div>
@@ -1253,7 +1253,7 @@ export default function OlympiadView() {
                       {student.first_name} {student.last_name} {student.father_name}
                     </div>
                     <div className="text-[11px] font-mono text-[#bababa] truncate">
-                      UTİS: <span className="text-[#95c662]">{student.utis_code}</span> •{' '}
+                      UTİS: <span className="text-[#8fc458]">{student.utis_code}</span> •{' '}
                       {student.city} • {student.school} ({student.grade}-ci sinif)
                     </div>
                   </div>
@@ -1261,7 +1261,7 @@ export default function OlympiadView() {
                 <button
                   type="button"
                   onClick={handleStudentLogout}
-                  className="px-3.5 py-2 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-rose-400 flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-lg bg-[#2a2825] hover:bg-[#181715] border border-white/[0.08] text-xs font-bold text-rose-400 flex items-center gap-1.5"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Çıxış</span>
@@ -1270,19 +1270,19 @@ export default function OlympiadView() {
 
               {/* Seamless Student Exam Flow: Briefing -> Active Exam -> Summary */}
               {examPhase === 'briefing' && (
-                <div className="max-w-3xl mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-6 shadow-xl">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3d3a36] pb-4">
+                <div className="max-w-3xl mx-auto bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 space-y-6 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
                     <h2 className="text-xl font-black text-white">
                       {olympiadStatus?.settings?.title ||
                         'Respublika Məktəblərarası İnformatika Olimpiadası'}
                     </h2>
-                    <span className="px-3 py-1 rounded-lg bg-[#262421] border border-[#3d3a36] text-xs font-mono text-[#95c662]">
+                    <span className="px-3 py-1 rounded-lg bg-[#2a2825] border border-white/[0.08] text-xs font-mono text-[#8fc458]">
                       Bakı vaxtı: {olympiadStatus?.serverTimeBaku || '--:--'}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
+                    <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4">
                       <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
                         İmtahan Pəncərəsi
                       </span>
@@ -1291,7 +1291,7 @@ export default function OlympiadView() {
                         {olympiadStatus?.settings?.window_end || '18:00'}
                       </span>
                     </div>
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
+                    <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4">
                       <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
                         Müddət
                       </span>
@@ -1299,17 +1299,17 @@ export default function OlympiadView() {
                         {olympiadStatus?.settings?.duration_minutes || 60} Dəqiqə
                       </span>
                     </div>
-                    <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4">
+                    <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4">
                       <span className="text-[11px] uppercase tracking-wider text-[#bababa] block">
                         Sual Sayı
                       </span>
-                      <span className="text-base font-black text-[#95c662] font-mono">
+                      <span className="text-base font-black text-[#8fc458] font-mono">
                         {olympiadStatus?.questionCount ?? '—'} Sual
                       </span>
                     </div>
                   </div>
 
-                  <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 space-y-2 text-xs text-[#bababa]">
+                  <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4 space-y-2 text-xs text-[#bababa]">
                     <div className="font-extrabold text-white uppercase tracking-wider">
                       İmtahan Qaydaları
                     </div>
@@ -1337,13 +1337,13 @@ export default function OlympiadView() {
                       type="button"
                       onClick={() => handleStartOrResumeExam()}
                       disabled={examLoading}
-                      className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
+                      className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-white"
                     >
                       {examLoading ? 'Yüklənir...' : '📊 Yekun Nəticəmi Göstər'}
                     </button>
                   ) : olympiadStatus?.windowState === 'before_window' &&
                     attemptMeta?.status !== 'in_progress' ? (
-                    <div className="bg-[#1f1e1b] border border-amber-500/40 rounded-xl p-5 text-center space-y-2">
+                    <div className="bg-[#181715] border border-amber-500/40 rounded-xl p-5 text-center space-y-2">
                       <span className="text-xs font-bold text-amber-300 uppercase tracking-wider block">
                         İmtahan Pəncərəsinin Açılmasına Qalan Vaxt
                       </span>
@@ -1364,7 +1364,7 @@ export default function OlympiadView() {
                       type="button"
                       onClick={() => handleStartOrResumeExam()}
                       disabled={examLoading}
-                      className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       <span>
@@ -1382,9 +1382,9 @@ export default function OlympiadView() {
               {examPhase === 'active' && (
                 <div className="space-y-4">
                   {/* Top Sticky Control Bar */}
-                  <div className="sticky top-2 z-30 bg-[#1f1e1b]/95 backdrop-blur border border-[#3d3a36] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+                  <div className="sticky top-2 z-30 bg-[#181715]/95 backdrop-blur border border-white/[0.08] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
                     <div className="flex items-center gap-3">
-                      <span className="px-3 py-1 rounded-lg bg-[#312e2b] border border-[#3d3a36] text-xs font-extrabold text-white">
+                      <span className="px-3 py-1 rounded-lg bg-[#21201d] border border-white/[0.08] text-xs font-extrabold text-white">
                         Sual {currentQIndex + 1} / {examQuestions.length}
                       </span>
                       <span className="text-xs font-mono text-[#bababa] hidden sm:inline">
@@ -1399,7 +1399,7 @@ export default function OlympiadView() {
                             ? 'text-amber-300 border-amber-500/40 bg-amber-950/30'
                             : saveStatus === 'error'
                             ? 'text-rose-300 border-rose-500/40 bg-rose-950/30'
-                            : 'text-[#95c662] border-[#769656]/40 bg-[#769656]/15'
+                            : 'text-[#8fc458] border-[#81b64c]/40 bg-[#81b64c]/15'
                         }`}
                       >
                         {saveStatus === 'saving'
@@ -1413,7 +1413,7 @@ export default function OlympiadView() {
                         className={`px-3.5 py-1.5 rounded-xl border font-mono text-base font-black flex items-center gap-1.5 ${
                           remainingSeconds < 180
                             ? 'text-rose-300 bg-rose-950/70 border-rose-500/60 animate-pulse'
-                            : 'text-white bg-[#262421] border-[#3d3a36]'
+                            : 'text-white bg-[#2a2825] border-white/[0.08]'
                         }`}
                       >
                         <Clock className="w-4 h-4 text-[#81b64c]" />
@@ -1424,7 +1424,7 @@ export default function OlympiadView() {
                         type="button"
                         onClick={() => setShowConfirmModal(true)}
                         disabled={isSubmittingExam}
-                        className="px-4 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white"
+                        className="px-4 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-white"
                       >
                         ✓ İmtahanı Bitir
                       </button>
@@ -1433,19 +1433,19 @@ export default function OlympiadView() {
 
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     {/* Main Question Card */}
-                    <div className="lg:col-span-8 bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-lg">
+                    <div className="lg:col-span-8 bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 space-y-5 shadow-lg">
                       {activeQuestion && (
                         <>
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d3a36] pb-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
                             <div className="flex items-center gap-2">
-                              <span className="px-2.5 py-1 rounded-md bg-[#262421] border border-[#3d3a36] text-xs font-bold text-[#95c662]">
+                              <span className="px-2.5 py-1 rounded-md bg-[#2a2825] border border-white/[0.08] text-xs font-bold text-[#8fc458]">
                                 {activeQuestion.topic || 'Alqoritmlər'}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                                   activeQuestion.question_type === 'open'
                                     ? 'bg-sky-950/60 border border-sky-500/40 text-sky-300'
-                                    : 'bg-[#262421] border border-[#3d3a36] text-[#bababa]'
+                                    : 'bg-[#2a2825] border border-white/[0.08] text-[#bababa]'
                                 }`}
                               >
                                 {activeQuestion.question_type === 'open' ? 'Açıq Sual' : 'Qapalı Sual'}
@@ -1461,7 +1461,7 @@ export default function OlympiadView() {
                           </div>
 
                           {activeQuestion.code_snippet && (
-                            <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-xl p-4 overflow-x-auto text-xs font-mono">
+                            <pre className="bg-[#181715] border border-white/[0.08] rounded-xl p-4 overflow-x-auto text-xs font-mono">
                               <code>{renderHighlightedPython(activeQuestion.code_snippet)}</code>
                             </pre>
                           )}
@@ -1479,7 +1479,7 @@ export default function OlympiadView() {
                                 }
                                 onBlur={handleOpenAnswerBlur}
                                 placeholder="Cavabınızı buraya yazın..."
-                                className="w-full bg-[#262421] border-2 border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3.5 text-sm font-mono text-white focus:outline-none"
+                                className="w-full bg-[#181715] border-2 border-white/[0.08] focus:border-[#81b64c] rounded-xl px-4 py-3.5 text-sm font-mono text-white focus:outline-none"
                               />
                             </div>
                           ) : (
@@ -1499,14 +1499,14 @@ export default function OlympiadView() {
                                     className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-center gap-3.5 ${
                                       isSelected
                                         ? 'bg-[#81b64c]/20 border-[#81b64c] text-white shadow-md'
-                                        : 'bg-[#262421] border-[#3d3a36] hover:border-[#5b564f] text-[#e5e5e5]'
+                                        : 'bg-[#2a2825] border-white/[0.08] hover:border-white/[0.16] text-[#e5e5e5]'
                                     }`}
                                   >
                                     <span
                                       className={`w-8 h-8 rounded-lg font-mono font-black text-sm flex items-center justify-center shrink-0 ${
                                         isSelected
                                           ? 'bg-[#81b64c] text-white'
-                                          : 'bg-[#312e2b] text-[#bababa] border border-[#3d3a36]'
+                                          : 'bg-[#21201d] text-[#bababa] border border-white/[0.08]'
                                       }`}
                                     >
                                       {opt.key}
@@ -1520,12 +1520,12 @@ export default function OlympiadView() {
                             </div>
                           )}
 
-                          <div className="flex items-center justify-between pt-4 border-t border-[#3d3a36]">
+                          <div className="flex items-center justify-between pt-4 border-t border-white/[0.08]">
                             <button
                               type="button"
                               disabled={currentQIndex === 0}
                               onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
-                              className="px-4 py-2.5 rounded-xl bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-white disabled:opacity-35 flex items-center gap-1.5"
+                              className="px-4 py-2.5 rounded-xl bg-[#2a2825] hover:bg-[#181715] border border-white/[0.08] text-xs font-bold text-white disabled:opacity-35 flex items-center gap-1.5"
                             >
                               <ChevronLeft className="w-4 h-4" />
                               <span>Əvvəlki</span>
@@ -1536,7 +1536,7 @@ export default function OlympiadView() {
                               onClick={() =>
                                 setCurrentQIndex((i) => Math.min(examQuestions.length - 1, i + 1))
                               }
-                              className="px-4 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-2 border-[#5d8734] text-xs font-extrabold text-white disabled:opacity-35 flex items-center gap-1.5"
+                              className="px-4 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#8fc458] border-b-2 border-[#5d8734] text-xs font-extrabold text-white disabled:opacity-35 flex items-center gap-1.5"
                             >
                               <span>Növbəti</span>
                               <ChevronRight className="w-4 h-4" />
@@ -1547,12 +1547,12 @@ export default function OlympiadView() {
                     </div>
 
                     {/* Right Question Navigator Grid */}
-                    <div className="lg:col-span-4 bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-5 space-y-4 h-fit">
-                      <div className="flex items-center justify-between border-b border-[#3d3a36] pb-3">
+                    <div className="lg:col-span-4 bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 space-y-4 h-fit">
+                      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                         <span className="text-xs font-extrabold uppercase tracking-wider text-white">
                           Sual Naviqatoru
                         </span>
-                        <span className="text-xs font-mono text-[#95c662]">
+                        <span className="text-xs font-mono text-[#8fc458]">
                           {answeredCount}/{examQuestions.length}
                         </span>
                       </div>
@@ -1568,7 +1568,7 @@ export default function OlympiadView() {
                               className={`py-2.5 rounded-lg font-mono text-xs font-black border transition-all ${
                                 answered
                                   ? 'bg-[#81b64c] border-[#5d8734] text-white'
-                                  : 'bg-[#262421] border-[#3d3a36] text-[#bababa] hover:text-white'
+                                  : 'bg-[#2a2825] border-white/[0.08] text-[#bababa] hover:text-white'
                               } ${isCurrent ? 'ring-2 ring-white' : ''}`}
                             >
                               {idx + 1}
@@ -1584,24 +1584,24 @@ export default function OlympiadView() {
               {examPhase === 'summary' && (
                 <div className="max-w-4xl mx-auto space-y-6">
                   {examSummary?.attempt && (
-                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-xl">
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3d3a36] pb-4">
+                    <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 space-y-5 shadow-xl">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
                         <h2 className="text-xl font-black text-white">Yekun İmtahan Nəticəsi</h2>
-                        <span className="px-3 py-1.5 rounded-lg bg-[#81b64c]/20 border border-[#81b64c] text-xs font-extrabold text-[#95c662]">
+                        <span className="px-3 py-1.5 rounded-lg bg-[#81b64c]/20 border border-[#81b64c] text-xs font-extrabold text-[#8fc458]">
                           {examSummary.attempt.status === 'timeout' ? 'Vaxt Bitdi' : 'Təsdiqləndi'}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                        <div className="col-span-2 sm:col-span-1 bg-[#262421] border border-[#81b64c]/60 rounded-xl p-4 text-center">
+                        <div className="col-span-2 sm:col-span-1 bg-[#2a2825] border border-[#81b64c]/60 rounded-xl p-4 text-center">
                           <span className="text-[11px] uppercase text-[#bababa] block">
                             Toplam Bal
                           </span>
-                          <span className="text-2xl font-black text-[#95c662] font-mono">
+                          <span className="text-2xl font-black text-[#8fc458] font-mono">
                             {examSummary.attempt.score}/{examSummary.attempt.max_score}
                           </span>
                         </div>
-                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                        <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4 text-center">
                           <span className="text-[11px] uppercase text-[#bababa] block">Faiz</span>
                           <span className="text-2xl font-black text-white font-mono">
                             {examSummary.attempt.max_score > 0
@@ -1612,19 +1612,19 @@ export default function OlympiadView() {
                             %
                           </span>
                         </div>
-                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                        <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4 text-center">
                           <span className="text-[11px] uppercase text-[#bababa] block">Düzgün</span>
                           <span className="text-2xl font-black text-[#81b64c] font-mono">
                             {examSummary.attempt.correct_count}
                           </span>
                         </div>
-                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                        <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4 text-center">
                           <span className="text-[11px] uppercase text-[#bababa] block">Səhv</span>
                           <span className="text-2xl font-black text-rose-400 font-mono">
                             {examSummary.attempt.wrong_count}
                           </span>
                         </div>
-                        <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-4 text-center">
+                        <div className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-4 text-center">
                           <span className="text-[11px] uppercase text-[#bababa] block">Müddət</span>
                           <span className="text-sm font-black text-white font-mono mt-1.5 block">
                             {formatDurationText(examSummary.attempt.duration_seconds)}
@@ -1642,12 +1642,12 @@ export default function OlympiadView() {
                         return (
                           <div
                             key={item.id}
-                            className={`bg-[#312e2b] border rounded-2xl p-5 space-y-3 ${
+                            className={`bg-[#21201d] border rounded-2xl p-5 space-y-3 ${
                               item.is_correct
                                 ? 'border-[#81b64c]/60'
                                 : item.chosen_option
                                 ? 'border-rose-500/50'
-                                : 'border-[#3d3a36]'
+                                : 'border-white/[0.08]'
                             }`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1656,7 +1656,7 @@ export default function OlympiadView() {
                                 {item.question_type === 'open' ? 'Açıq' : 'Qapalı'})
                               </span>
                               {item.is_correct ? (
-                                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#95c662]">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#8fc458]">
                                   <CheckCircle2 className="w-4 h-4" /> +{item.points} bal (
                                   {item.chosen_option})
                                 </span>
@@ -1673,7 +1673,7 @@ export default function OlympiadView() {
                             </div>
                             <p className="text-sm text-white">{item.question_text}</p>
                             {item.code_snippet && (
-                              <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-lg p-3 overflow-x-auto text-xs font-mono">
+                              <pre className="bg-[#181715] border border-white/[0.08] rounded-lg p-3 overflow-x-auto text-xs font-mono">
                                 <code>{renderHighlightedPython(item.code_snippet)}</code>
                               </pre>
                             )}
@@ -1682,7 +1682,7 @@ export default function OlympiadView() {
                       })}
                     </div>
                   ) : (
-                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-xl p-5 text-center text-xs text-[#bababa]">
+                    <div className="bg-[#21201d] border border-white/[0.08] rounded-xl p-5 text-center text-xs text-[#bababa]">
                       Cavabların təfərrüatlı yoxlanışı müəllim tərəfindən elan ediləcək.
                     </div>
                   )}
@@ -1692,13 +1692,13 @@ export default function OlympiadView() {
               {/* Early Submit Confirmation Modal */}
               {showConfirmModal && (
                 <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+                  <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
                     <h3 className="text-lg font-black text-white">
                       İmtahanı Bitirmək İstəyirsiniz?
                     </h3>
                     <p className="text-xs text-[#bababa] leading-relaxed">
                       Cavablandırılmış suallar:{' '}
-                      <strong className="text-[#95c662]">
+                      <strong className="text-[#8fc458]">
                         {answeredCount} / {examQuestions.length}
                       </strong>
                       . Təsdiqlədikdən sonra cavabları dəyişmək mümkün olmayacaq.
@@ -1707,7 +1707,7 @@ export default function OlympiadView() {
                       <button
                         type="button"
                         onClick={() => setShowConfirmModal(false)}
-                        className="px-4 py-2.5 rounded-xl bg-[#262421] border border-[#3d3a36] text-xs font-bold text-white"
+                        className="px-4 py-2.5 rounded-xl bg-[#2a2825] border border-white/[0.08] text-xs font-bold text-white"
                       >
                         Geri Qayıt
                       </button>
@@ -1715,7 +1715,7 @@ export default function OlympiadView() {
                         type="button"
                         onClick={() => handleFinalSubmit('manual')}
                         disabled={isSubmittingExam}
-                        className="px-5 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-xs font-extrabold text-white"
+                        className="px-5 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-xs font-extrabold text-white"
                       >
                         {isSubmittingExam ? 'Göndərilir...' : 'Bəli, Təsdiqlə'}
                       </button>
@@ -1734,8 +1734,8 @@ export default function OlympiadView() {
       {activeSubTab === 'admin' && (
         <div>
           {!teacher ? (
-            <div className="max-w-lg mx-auto bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-5 shadow-xl">
-              <div className="grid grid-cols-2 gap-2 bg-[#1f1e1b] p-1.5 rounded-xl border border-[#3d3a36]">
+            <div className="max-w-lg mx-auto bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 space-y-5 shadow-xl">
+              <div className="grid grid-cols-2 gap-2 bg-[#181715] p-1.5 rounded-xl border border-white/[0.08]">
                 <button
                   type="button"
                   onClick={() => {
@@ -1787,7 +1787,7 @@ export default function OlympiadView() {
                         setTeacherLoginForm({ ...teacherLoginForm, email: e.target.value })
                       }
                       placeholder="muellim@mekteb.edu.az"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1800,13 +1800,13 @@ export default function OlympiadView() {
                         setTeacherLoginForm({ ...teacherLoginForm, password: e.target.value })
                       }
                       placeholder="••••••"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm text-white focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={teacherAuthLoading}
-                    className="w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white disabled:opacity-50"
+                    className="w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-white disabled:opacity-50"
                   >
                     {teacherAuthLoading ? 'Yoxlanılır...' : 'Panelə Daxil Ol'}
                   </button>
@@ -1824,7 +1824,7 @@ export default function OlympiadView() {
                           setTeacherRegForm({ ...teacherRegForm, first_name: e.target.value })
                         }
                         placeholder="Kamran"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1839,7 +1839,7 @@ export default function OlympiadView() {
                           setTeacherRegForm({ ...teacherRegForm, last_name: e.target.value })
                         }
                         placeholder="Həsənov"
-                        className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                        className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1855,7 +1855,7 @@ export default function OlympiadView() {
                         setTeacherRegForm({ ...teacherRegForm, school: e.target.value })
                       }
                       placeholder="Bakı 20 nömrəli məktəb-lisey"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1868,7 +1868,7 @@ export default function OlympiadView() {
                         setTeacherRegForm({ ...teacherRegForm, email: e.target.value })
                       }
                       placeholder="muellim@mekteb.edu.az"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1884,13 +1884,13 @@ export default function OlympiadView() {
                         setTeacherRegForm({ ...teacherRegForm, password: e.target.value })
                       }
                       placeholder="••••••"
-                      className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
+                      className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={teacherAuthLoading}
-                    className="w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white disabled:opacity-50"
+                    className="w-full py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-white disabled:opacity-50"
                   >
                     {teacherAuthLoading ? 'Qeydiyyat Aparılır...' : 'Müəllim Hesabı Yarat'}
                   </button>
@@ -1900,9 +1900,9 @@ export default function OlympiadView() {
           ) : (
             <div className="space-y-6">
               {/* Logged-in Teacher Header Bar */}
-              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#81b64c]/20 border border-[#81b64c]/50 flex items-center justify-center text-[#95c662]">
+                  <div className="w-10 h-10 rounded-xl bg-[#81b64c]/20 border border-[#81b64c]/50 flex items-center justify-center text-[#8fc458]">
                     <Shield className="w-5 h-5" />
                   </div>
                   <div>
@@ -1917,7 +1917,7 @@ export default function OlympiadView() {
                 <button
                   type="button"
                   onClick={handleTeacherLogout}
-                  className="px-3.5 py-2 rounded-lg bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] text-xs font-bold text-rose-400 flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-lg bg-[#2a2825] hover:bg-[#181715] border border-white/[0.08] text-xs font-bold text-rose-400 flex items-center gap-1.5"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Çıxış</span>
@@ -1933,7 +1933,7 @@ export default function OlympiadView() {
 
               {/* Sub-view Switcher + Excel Button */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 bg-[#1f1e1b] border border-[#3d3a36] p-1 rounded-xl">
+                <div className="flex items-center gap-2 bg-[#181715] border border-white/[0.08] p-1 rounded-xl">
                   <button
                     type="button"
                     onClick={() => setAdminSubView('analytics')}
@@ -1962,7 +1962,7 @@ export default function OlympiadView() {
                   <button
                     type="button"
                     onClick={() => loadAdminBundle(teacherToken)}
-                    className="px-3.5 py-2.5 rounded-xl bg-[#312e2b] hover:bg-[#3b3733] border border-[#3d3a36] text-xs font-bold text-white flex items-center gap-1.5"
+                    className="px-3.5 py-2.5 rounded-xl bg-[#21201d] hover:bg-[#33302c] border border-white/[0.08] text-xs font-bold text-white flex items-center gap-1.5"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
                     <span>Yenilə</span>
@@ -1977,7 +1977,7 @@ export default function OlympiadView() {
                         settings: adminSettings,
                       })
                     }
-                    className="px-4 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white flex items-center gap-2 shadow-lg"
+                    className="px-4 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-white flex items-center gap-2 shadow-lg"
                   >
                     <FileSpreadsheet className="w-4 h-4" />
                     <span>📥 Nəticələri Excel (.xlsx) Yüklə</span>
@@ -1991,12 +1991,12 @@ export default function OlympiadView() {
                   {/* Exam Window & Settings Form */}
                   <form
                     onSubmit={handleSaveAdminSettings}
-                    className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-4"
+                    className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 space-y-4"
                   >
-                    <div className="flex items-center justify-between border-b border-[#3d3a36] pb-3">
+                    <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                       <h3 className="text-base font-black text-white">İmtahan Vaxtı və Ayarlar</h3>
                       {adminSettingsSavedMsg && (
-                        <span className="text-xs font-bold text-[#95c662]">
+                        <span className="text-xs font-bold text-[#8fc458]">
                           {adminSettingsSavedMsg}
                         </span>
                       )}
@@ -2013,7 +2013,7 @@ export default function OlympiadView() {
                           onChange={(e) =>
                             setAdminSettings({ ...adminSettings, title: e.target.value })
                           }
-                          className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3.5 py-2.5 text-sm text-white"
+                          className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white"
                         />
                       </div>
                       <div>
@@ -2027,7 +2027,7 @@ export default function OlympiadView() {
                             setAdminSettings({ ...adminSettings, window_start: e.target.value })
                           }
                           placeholder="10:00"
-                          className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white"
+                          className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white"
                         />
                       </div>
                       <div>
@@ -2041,7 +2041,7 @@ export default function OlympiadView() {
                             setAdminSettings({ ...adminSettings, window_end: e.target.value })
                           }
                           placeholder="18:00"
-                          className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white"
+                          className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white"
                         />
                       </div>
                     </div>
@@ -2061,7 +2061,7 @@ export default function OlympiadView() {
                                 duration_minutes: Number(e.target.value) || 60,
                               })
                             }
-                            className="w-20 bg-[#262421] border border-[#3d3a36] rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+                            className="w-20 bg-[#181715] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
                           />
                         </div>
 
@@ -2096,7 +2096,7 @@ export default function OlympiadView() {
                       <button
                         type="submit"
                         disabled={adminSettingsSaving}
-                        className="px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white flex items-center gap-1.5"
+                        className="px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-white flex items-center gap-1.5"
                       >
                         <Save className="w-3.5 h-3.5" />
                         <span>{adminSettingsSaving ? 'Saxlanır...' : 'Yadda Saxla'}</span>
@@ -2108,9 +2108,9 @@ export default function OlympiadView() {
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                     <form
                       onSubmit={handleSaveQuestion}
-                      className="lg:col-span-7 bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-6 space-y-4"
+                      className="lg:col-span-7 bg-[#21201d] border border-white/[0.08] rounded-2xl p-6 space-y-4"
                     >
-                      <div className="flex items-center justify-between border-b border-[#3d3a36] pb-3">
+                      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                         <h3 className="text-base font-black text-white">
                           {questionDraft.id ? 'Sualı Redaktə Et' : 'Yeni Sual Əlavə Et'}
                         </h3>
@@ -2132,7 +2132,7 @@ export default function OlympiadView() {
                         <span className="block text-xs font-bold text-[#bababa] mb-1.5">
                           Sual Tipi
                         </span>
-                        <div className="grid grid-cols-2 gap-2 bg-[#1f1e1b] p-1 rounded-xl border border-[#3d3a36]">
+                        <div className="grid grid-cols-2 gap-2 bg-[#181715] p-1 rounded-xl border border-white/[0.08]">
                           <button
                             type="button"
                             onClick={() =>
@@ -2179,7 +2179,7 @@ export default function OlympiadView() {
                             onChange={(e) =>
                               setQuestionDraft({ ...questionDraft, topic: e.target.value })
                             }
-                            className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                            className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white"
                           />
                         </div>
                         <div>
@@ -2196,7 +2196,7 @@ export default function OlympiadView() {
                                 order_index: Number(e.target.value) || 1,
                               })
                             }
-                            className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs font-mono text-white"
+                            className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs font-mono text-white"
                           />
                         </div>
                         <div>
@@ -2211,7 +2211,7 @@ export default function OlympiadView() {
                                 points: Number(e.target.value) || 10,
                               })
                             }
-                            className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs font-mono text-white"
+                            className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs font-mono text-white"
                           />
                         </div>
                       </div>
@@ -2228,7 +2228,7 @@ export default function OlympiadView() {
                             setQuestionDraft({ ...questionDraft, question_text: e.target.value })
                           }
                           placeholder="Sualı daxil edin..."
-                          className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3.5 py-2.5 text-sm text-white"
+                          className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-sm text-white"
                         />
                       </div>
 
@@ -2243,7 +2243,7 @@ export default function OlympiadView() {
                             setQuestionDraft({ ...questionDraft, code_snippet: e.target.value })
                           }
                           placeholder="x = [1, 2, 3]"
-                          className="w-full bg-[#1b1a17] border border-[#3d3a36] rounded-xl px-3.5 py-2.5 text-xs font-mono text-[#95c662]"
+                          className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs font-mono text-[#8fc458]"
                         />
                       </div>
 
@@ -2260,7 +2260,7 @@ export default function OlympiadView() {
                               setQuestionDraft({ ...questionDraft, correct_answer: e.target.value })
                             }
                             placeholder="Məs: 42|42.0"
-                            className="w-full bg-[#262421] border border-[#3d3a36] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#95c662]"
+                            className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#8fc458]"
                           />
                           <p className="text-[11px] text-[#bababa] mt-1">
                             Bir neçə qəbul edilən cavab variantını <code className="text-white">|</code> işarəsi ilə ayıra bilərsiniz (məs: <code className="text-white">42|42.0</code>).
@@ -2283,7 +2283,7 @@ export default function OlympiadView() {
                                     onChange={(e) =>
                                       setQuestionDraft({ ...questionDraft, [field]: e.target.value })
                                     }
-                                    className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                                    className="w-full bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white"
                                   />
                                 </div>
                               );
@@ -2304,7 +2304,7 @@ export default function OlympiadView() {
                                 className={`w-9 h-9 rounded-lg font-mono text-xs font-black border ${
                                   questionDraft.correct_option === opt
                                     ? 'bg-[#81b64c] border-[#5d8734] text-white'
-                                    : 'bg-[#262421] border-[#3d3a36] text-[#bababa]'
+                                    : 'bg-[#2a2825] border-white/[0.08] text-[#bababa]'
                                 }`}
                               >
                                 {opt}
@@ -2318,7 +2318,7 @@ export default function OlympiadView() {
                         <button
                           type="submit"
                           disabled={questionSaving}
-                          className="px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white flex items-center gap-1.5"
+                          className="px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] text-white flex items-center gap-1.5"
                         >
                           <Plus className="w-4 h-4" />
                           <span>{questionDraft.id ? 'Yenilə' : 'Sualı Əlavə Et'}</span>
@@ -2328,12 +2328,12 @@ export default function OlympiadView() {
 
                     {/* Live Preview + Existing Questions List */}
                     <div className="lg:col-span-5 space-y-4">
-                      <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-5 space-y-3">
+                      <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-extrabold uppercase tracking-wider text-[#95c662]">
+                          <span className="text-xs font-extrabold uppercase tracking-wider text-[#8fc458]">
                             Canlı Önizləmə
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-[#262421] border border-[#3d3a36] text-[10px] font-bold text-[#bababa]">
+                          <span className="px-2 py-0.5 rounded bg-[#2a2825] border border-white/[0.08] text-[10px] font-bold text-[#bababa]">
                             {questionDraft.question_type === 'open' ? 'Açıq Sual' : 'Qapalı Sual'}
                           </span>
                         </div>
@@ -2341,12 +2341,12 @@ export default function OlympiadView() {
                           {questionDraft.question_text || 'Sual mətni burada görünəcək...'}
                         </p>
                         {questionDraft.code_snippet && (
-                          <pre className="bg-[#1b1a17] border border-[#3d3a36] rounded-lg p-3 overflow-x-auto text-xs font-mono">
+                          <pre className="bg-[#181715] border border-white/[0.08] rounded-lg p-3 overflow-x-auto text-xs font-mono">
                             <code>{renderHighlightedPython(questionDraft.code_snippet)}</code>
                           </pre>
                         )}
                         {questionDraft.question_type === 'open' ? (
-                          <div className="bg-[#262421] border border-[#3d3a36] rounded-lg px-3 py-2 text-xs font-mono text-[#6e6b66]">
+                          <div className="bg-[#2a2825] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono text-[#6e6b66]">
                             Cavabınızı buraya yazın...
                           </div>
                         ) : (
@@ -2354,7 +2354,7 @@ export default function OlympiadView() {
                             {['A', 'B', 'C', 'D'].map((opt) => (
                               <div
                                 key={opt}
-                                className="bg-[#262421] border border-[#3d3a36] rounded-lg px-2.5 py-1.5 text-[#bababa] truncate"
+                                className="bg-[#2a2825] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-[#bababa] truncate"
                               >
                                 <strong className="text-white">{opt}:</strong>{' '}
                                 {questionDraft[`option_${opt.toLowerCase()}`] || '—'}
@@ -2364,8 +2364,8 @@ export default function OlympiadView() {
                         )}
                       </div>
 
-                      <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-5 space-y-3">
-                        <div className="flex items-center justify-between border-b border-[#3d3a36] pb-2">
+                      <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-5 space-y-3">
+                        <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                           <span className="text-xs font-extrabold uppercase tracking-wider text-white">
                             Suallar ({adminQuestions.length})
                           </span>
@@ -2376,7 +2376,7 @@ export default function OlympiadView() {
                             return (
                               <div
                                 key={q.id}
-                                className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 flex items-center justify-between gap-2"
+                                className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-3 flex items-center justify-between gap-2"
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
@@ -2384,7 +2384,7 @@ export default function OlympiadView() {
                                       className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                                         isOpen
                                           ? 'bg-sky-950/70 text-sky-300 border border-sky-500/40'
-                                          : 'bg-[#312e2b] text-[#95c662] border border-[#3d3a36]'
+                                          : 'bg-[#21201d] text-[#8fc458] border border-white/[0.08]'
                                       }`}
                                     >
                                       {isOpen ? 'Açıq' : 'Qapalı'}
@@ -2418,14 +2418,14 @@ export default function OlympiadView() {
                                         correct_answer: q.correct_answer || '',
                                       })
                                     }
-                                    className="p-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] text-[#bababa] hover:text-white"
+                                    className="p-1.5 rounded-lg bg-[#21201d] hover:bg-[#33302c] text-[#bababa] hover:text-white"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteQuestion(q.id)}
-                                    className="p-1.5 rounded-lg bg-[#312e2b] hover:bg-rose-950/60 text-[#bababa] hover:text-rose-400"
+                                    className="p-1.5 rounded-lg bg-[#21201d] hover:bg-rose-950/60 text-[#bababa] hover:text-rose-400"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -2444,7 +2444,7 @@ export default function OlympiadView() {
               {adminSubView === 'analytics' && (
                 <div className="space-y-5">
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4">
+                    <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-4">
                       <span className="text-xs font-bold text-[#bababa] block">
                         Ümumi Qeydiyyat
                       </span>
@@ -2452,7 +2452,7 @@ export default function OlympiadView() {
                         {adminAnalytics?.summary?.totalRegistered ?? 0}
                       </span>
                     </div>
-                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4">
+                    <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-4">
                       <span className="text-xs font-bold text-[#bababa] block">
                         İmtahanda Olanlar
                       </span>
@@ -2460,13 +2460,13 @@ export default function OlympiadView() {
                         {adminAnalytics?.summary?.inProgressCount ?? 0}
                       </span>
                     </div>
-                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4">
+                    <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-4">
                       <span className="text-xs font-bold text-[#bababa] block">Bitirənlər</span>
-                      <span className="text-2xl font-black text-[#95c662] font-mono mt-1 block">
+                      <span className="text-2xl font-black text-[#8fc458] font-mono mt-1 block">
                         {adminAnalytics?.summary?.finishedCount ?? 0}
                       </span>
                     </div>
-                    <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4">
+                    <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-4">
                       <span className="text-xs font-bold text-[#bababa] block">Orta Bal</span>
                       <span className="text-2xl font-black text-white font-mono mt-1 block">
                         {adminAnalytics?.summary?.averageScore ?? 0}
@@ -2475,7 +2475,7 @@ export default function OlympiadView() {
                   </div>
 
                   {/* Filters Bar */}
-                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <div className="relative">
                       <Search className="w-4 h-4 text-[#bababa] absolute left-3 top-3" />
                       <input
@@ -2483,7 +2483,7 @@ export default function OlympiadView() {
                         value={filterSearch}
                         onChange={(e) => setFilterSearch(e.target.value)}
                         placeholder="UTİS kodu / Ad / Soyad..."
-                        className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#81b64c]"
+                        className="w-full bg-[#181715] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-[#81b64c]"
                       />
                     </div>
 
@@ -2493,7 +2493,7 @@ export default function OlympiadView() {
                         setFilterEducationOffice(e.target.value);
                         setFilterSchool('');
                       }}
-                      className="bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                      className="bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white"
                     >
                       <option value="">Bütün Regional Təhsil İdarələri</option>
                       {(availableEducationOffices.length > 0
@@ -2512,7 +2512,7 @@ export default function OlympiadView() {
                         setFilterCity(e.target.value);
                         setFilterSchool('');
                       }}
-                      className="bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                      className="bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white"
                     >
                       <option value="">Bütün Şəhər / Rayonlar</option>
                       {availableCities.map((c) => (
@@ -2525,7 +2525,7 @@ export default function OlympiadView() {
                     <select
                       value={filterSchool}
                       onChange={(e) => setFilterSchool(e.target.value)}
-                      className="bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                      className="bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white"
                     >
                       <option value="">Bütün Məktəblər</option>
                       {availableSchools.map((s) => (
@@ -2538,7 +2538,7 @@ export default function OlympiadView() {
                     <select
                       value={filterGrade}
                       onChange={(e) => setFilterGrade(e.target.value)}
-                      className="bg-[#262421] border border-[#3d3a36] rounded-xl px-3 py-2 text-xs text-white"
+                      className="bg-[#181715] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white"
                     >
                       <option value="">Bütün Siniflər (6–11)</option>
                       {[6, 7, 8, 9, 10, 11].map((g) => (
@@ -2550,10 +2550,10 @@ export default function OlympiadView() {
                   </div>
 
                   {/* Results Table */}
-                  <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl overflow-hidden shadow-lg">
+                  <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl overflow-hidden shadow-lg">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#1f1e1b] border-b border-[#3d3a36] text-[#bababa] uppercase">
+                        <thead className="bg-[#181715] border-b border-white/[0.08] text-[#bababa] uppercase">
                           <tr>
                             <th className="px-4 py-3">Sıra</th>
                             <th className="px-4 py-3">UTİS</th>
@@ -2567,7 +2567,7 @@ export default function OlympiadView() {
                             <th className="px-4 py-3">Detal</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#3d3a36]">
+                        <tbody className="divide-y divide-white/[0.06]">
                           {filteredRecords.length === 0 ? (
                             <tr>
                               <td colSpan={10} className="px-4 py-8 text-center text-[#bababa]">
@@ -2581,10 +2581,10 @@ export default function OlympiadView() {
                                 <tr
                                   key={st.id}
                                   onClick={() => setSelectedStudentRecord(rec)}
-                                  className="hover:bg-[#262421] cursor-pointer transition-colors"
+                                  className="hover:bg-[#2a2825] cursor-pointer transition-colors"
                                 >
                                   <td className="px-4 py-3 font-mono text-[#bababa]">{idx + 1}</td>
-                                  <td className="px-4 py-3 font-mono text-[#95c662] font-bold">
+                                  <td className="px-4 py-3 font-mono text-[#8fc458] font-bold">
                                     {st.utis_code}
                                   </td>
                                   <td className="px-4 py-3 font-bold text-white">
@@ -2597,7 +2597,7 @@ export default function OlympiadView() {
                                     <span className="text-white">{st.city}</span> • {st.school}
                                   </td>
                                   <td className="px-4 py-3 font-mono text-white">{st.grade}</td>
-                                  <td className="px-4 py-3 font-mono font-black text-[#95c662]">
+                                  <td className="px-4 py-3 font-mono font-black text-[#8fc458]">
                                     {rec.score}/{rec.maxScore}
                                   </td>
                                   <td className="px-4 py-3 font-mono">
@@ -2609,12 +2609,12 @@ export default function OlympiadView() {
                                     <span
                                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                         rec.status === 'submitted'
-                                          ? 'bg-[#81b64c]/20 text-[#95c662]'
+                                          ? 'bg-[#81b64c]/20 text-[#8fc458]'
                                           : rec.status === 'timeout'
                                           ? 'bg-amber-950/60 text-amber-300'
                                           : rec.status === 'in_progress'
                                           ? 'bg-sky-950/60 text-sky-300'
-                                          : 'bg-[#262421] text-[#bababa]'
+                                          : 'bg-[#2a2825] text-[#bababa]'
                                       }`}
                                     >
                                       {rec.status === 'submitted'
@@ -2645,15 +2645,15 @@ export default function OlympiadView() {
           {/* Student Detail Breakdown Modal */}
           {selectedStudentRecord && (
             <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-              <div className="bg-[#312e2b] border border-[#3d3a36] rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
-                <div className="p-5 border-b border-[#3d3a36] flex items-center justify-between">
+              <div className="bg-[#21201d] border border-white/[0.08] rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+                <div className="p-5 border-b border-white/[0.08] flex items-center justify-between">
                   <div>
                     <h3 className="text-lg font-black text-white">
                       {selectedStudentRecord.student.first_name}{' '}
                       {selectedStudentRecord.student.last_name}{' '}
                       {selectedStudentRecord.student.father_name}
                     </h3>
-                    <span className="text-xs font-mono text-[#95c662] block">
+                    <span className="text-xs font-mono text-[#8fc458] block">
                       UTİS: {selectedStudentRecord.student.utis_code} •{' '}
                       {selectedStudentRecord.student.city} •{' '}
                       {selectedStudentRecord.student.school} ({selectedStudentRecord.student.grade}
@@ -2668,7 +2668,7 @@ export default function OlympiadView() {
                   <button
                     type="button"
                     onClick={() => setSelectedStudentRecord(null)}
-                    className="p-2 rounded-lg bg-[#262421] text-[#bababa] hover:text-white"
+                    className="p-2 rounded-lg bg-[#2a2825] text-[#bababa] hover:text-white"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -2690,7 +2690,7 @@ export default function OlympiadView() {
                     return (
                       <div
                         key={q.id}
-                        className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 flex items-center justify-between gap-3 text-xs"
+                        className="bg-[#2a2825] border border-white/[0.08] rounded-xl p-3 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
                           <span className="font-bold text-white block truncate">
@@ -2703,9 +2703,9 @@ export default function OlympiadView() {
                         <span
                           className={`px-2.5 py-1 rounded-lg font-mono font-bold shrink-0 ${
                             !chosen
-                              ? 'bg-[#312e2b] text-[#bababa]'
+                              ? 'bg-[#21201d] text-[#bababa]'
                               : isRight
-                              ? 'bg-[#81b64c]/25 text-[#95c662]'
+                              ? 'bg-[#81b64c]/25 text-[#8fc458]'
                               : 'bg-rose-950/60 text-rose-300'
                           }`}
                         >

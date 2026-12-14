@@ -766,23 +766,23 @@ export default function Arena({
   );
 
   const renderTerminalPanel = () => (
-    <div className="flex-1 flex flex-col bg-[#1f1e1b] h-full overflow-hidden border border-[#3d3a36] rounded-xl">
+    <div className="flex-1 flex flex-col bg-[#181715] h-full overflow-hidden border border-white/[0.08] rounded-xl">
       {/* Tab Navigation Header */}
-      <div className="h-9 bg-[#312e2b] px-3 sm:px-4 flex items-center justify-between border-b border-[#3d3a36] shrink-0">
+      <div className="h-9 bg-[#21201d] px-3 sm:px-4 flex items-center justify-between border-b border-white/[0.08] shrink-0">
         <div className="flex items-center space-x-2">
           <button
             type="button"
             onClick={() => setConsoleTab('testcases')}
             className={`flex items-center space-x-1.5 px-2.5 sm:px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all ${
               consoleTab === 'testcases'
-                ? 'bg-[#769656]/25 text-[#95c662] border border-[#81b64c]/50'
+                ? 'bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45'
                 : 'text-[#bababa] hover:text-white'
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-[#81b64c]" />
             <span>Test Nümunələri</span>
             {outputConsole?.testResults && (
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#262421] text-[#95c662] border border-[#3d3a36]">
+              <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#181715] text-[#8fc458] border border-white/[0.08]">
                 {outputConsole.totalPassedTests || 0}/{outputConsole.totalTests || outputConsole.testResults.length}
               </span>
             )}
@@ -793,7 +793,7 @@ export default function Arena({
             onClick={() => setConsoleTab('raw')}
             className={`flex items-center space-x-1.5 px-2.5 sm:px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all ${
               consoleTab === 'raw'
-                ? 'bg-[#262421] text-white border border-[#3d3a36]'
+                ? 'bg-[#2a2825] text-white border border-white/[0.08]'
                 : 'text-[#bababa] hover:text-white'
             }`}
           >
@@ -826,8 +826,7 @@ export default function Arena({
             </div>
           ) : (
             <div className="space-y-3">
-              {/* Overall Summary Bar */}
-              <div className="flex flex-wrap items-center justify-between pb-2 border-b border-[#3d3a36] gap-2">
+              <div className="flex flex-wrap items-center justify-between pb-2 border-b border-white/[0.08] gap-2">
                 <div className="flex items-center space-x-2">
                   {outputConsole.isCorrect ? (
                     <div className="flex items-center space-x-1.5 text-[#81b64c] font-bold">
@@ -835,7 +834,7 @@ export default function Arena({
                       <span>DÜZGÜNDÜR! Bütün test nümunələri uğurla keçdi.</span>
                     </div>
                   ) : (
-                    <div className="flex items-center space-x-1.5 text-rose-400 font-bold">
+                    <div className="flex items-center space-x-1.5 text-[#ef4444] font-bold">
                       <XCircle className="w-4 h-4 shrink-0" />
                       <span>SƏHV! Bəzi testlər gözlənilən nəticəni vermədi.</span>
                     </div>
@@ -851,7 +850,6 @@ export default function Arena({
                 </div>
               </div>
 
-              {/* Test Case Sub-Selector Buttons */}
               {Array.isArray(outputConsole.testResults) && outputConsole.testResults.length > 0 && (
                 <div className="flex items-center space-x-2 overflow-x-auto pb-1 scrollbar-none">
                   {outputConsole.testResults.map((tc, idx) => (
@@ -859,18 +857,18 @@ export default function Arena({
                       key={idx}
                       type="button"
                       onClick={() => setSelectedTestCaseIndex(idx)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold flex items-center space-x-1.5 transition-all shrink-0 ${
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold flex items-center space-x-1.5 transition-all shrink-0 ${
                         selectedTestCaseIndex === idx
-                          ? 'bg-[#312e2b] border-[#81b64c] text-white shadow-sm'
-                          : 'bg-[#262421] border-[#3d3a36] text-[#bababa] hover:text-white'
+                          ? 'bg-[#2a2825] border-[#81b64c]/60 text-white shadow-sm'
+                          : 'bg-[#21201d] border-white/[0.08] text-[#bababa] hover:text-white'
                       }`}
                     >
                       <span>Test #{tc.testNum || tc.index || idx + 1} {tc.isHidden ? '(Gizli)' : ''}</span>
                       <span
                         className={`text-[10px] px-1.5 py-0.2 rounded font-black ${
                           tc.passed
-                            ? 'bg-[#769656]/25 text-[#95c662] border border-[#769656]/50'
-                            : 'bg-rose-950 text-rose-400 border border-rose-600/40'
+                            ? 'bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45'
+                            : 'bg-[#ef4444]/15 text-rose-300 border border-[#ef4444]/40'
                         }`}
                       >
                         {tc.passed ? '✓ Keçdi' : '✕ Xəta'}
@@ -880,29 +878,24 @@ export default function Arena({
                 </div>
               )}
 
-              {/* Active Test Case Detail Inspector */}
               {(() => {
                 const activeTc =
                   outputConsole.testResults?.[selectedTestCaseIndex] ||
                   outputConsole.testResults?.[0];
 
                 if (!activeTc) {
-                  return (
-                    <div className="text-[#bababa] text-xs">
-                      Test nəticəsi mövcud deyil.
-                    </div>
-                  );
+                  return <div className="text-[#bababa] text-xs">Test nəticəsi mövcud deyil.</div>;
                 }
 
                 return (
-                  <div className="bg-[#262421] border border-[#3d3a36] rounded-xl p-3 space-y-2 text-xs">
-                    <div className="flex items-center justify-between pb-1.5 border-b border-[#3d3a36]">
+                  <div className="bg-[#21201d] border border-white/[0.08] rounded-xl p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.08]">
                       <span className="font-bold text-white">
                         Test #{activeTc.testNum || activeTc.index || selectedTestCaseIndex + 1} Detalları {activeTc.isHidden ? '(Gizli Test)' : ''}
                       </span>
                       <span
                         className={`font-black text-xs ${
-                          activeTc.passed ? 'text-[#81b64c]' : 'text-rose-400'
+                          activeTc.passed ? 'text-[#81b64c]' : 'text-[#ef4444]'
                         }`}
                       >
                         {activeTc.passed ? 'PASSED (KEÇDİ)' : 'FAILED (UĞURSUZ)'}
@@ -910,7 +903,7 @@ export default function Arena({
                     </div>
 
                     {activeTc.isHidden ? (
-                      <div className="p-4 bg-[#1f1e1b] border border-[#3d3a36] rounded-lg text-center space-y-2 font-sans">
+                      <div className="p-4 bg-[#181715] border border-white/[0.08] rounded-lg text-center space-y-2 font-sans">
                         <div className="text-sm font-semibold text-white flex items-center justify-center space-x-2">
                           <span>🔒 Gizli test — giriş və gözlənilən cavab gizlədilib</span>
                         </div>
@@ -919,8 +912,8 @@ export default function Arena({
                           <span
                             className={`px-2 py-0.5 rounded font-black text-xs ${
                               activeTc.passed
-                                ? 'bg-[#769656]/25 text-[#95c662] border border-[#769656]/50'
-                                : 'bg-rose-950 text-rose-400 border border-rose-600/40'
+                                ? 'bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45'
+                                : 'bg-[#ef4444]/15 text-rose-300 border border-[#ef4444]/40'
                             }`}
                           >
                             {activeTc.passed ? '✓ Keçdi' : '✕ Xəta'}
@@ -929,36 +922,33 @@ export default function Arena({
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono">
-                        {/* Input */}
                         <div>
                           <span className="text-[10px] text-[#bababa] uppercase tracking-widest block font-bold">
                             Giriş (Input):
                           </span>
-                          <pre className="bg-[#1f1e1b] border border-[#3d3a36] p-2 rounded-lg mt-1 text-white text-[11px] overflow-x-auto whitespace-pre-wrap select-text">
+                          <pre className="bg-[#181715] border border-white/[0.08] p-2 rounded-lg mt-1 text-white text-[11px] overflow-x-auto whitespace-pre-wrap select-text">
                             {activeTc.input}
                           </pre>
                         </div>
 
-                        {/* Expected Output */}
                         <div>
                           <span className="text-[10px] text-[#bababa] uppercase tracking-widest block font-bold">
                             Gözlənilən Çıxış:
                           </span>
-                          <pre className="bg-[#1f1e1b] border border-[#3d3a36] p-2 rounded-lg mt-1 text-[#95c662] text-[11px] overflow-x-auto whitespace-pre-wrap select-text">
+                          <pre className="bg-[#181715] border border-white/[0.08] p-2 rounded-lg mt-1 text-[#8fc458] text-[11px] overflow-x-auto whitespace-pre-wrap select-text">
                             {activeTc.expected}
                           </pre>
                         </div>
 
-                        {/* Actual Output */}
                         <div>
                           <span className="text-[10px] text-[#bababa] uppercase tracking-widest block font-bold">
                             Sənin Çıxışın:
                           </span>
                           <pre
-                            className={`bg-[#1f1e1b] border p-2 rounded-lg mt-1 text-[11px] overflow-x-auto whitespace-pre-wrap select-text ${
+                            className={`bg-[#181715] border p-2 rounded-lg mt-1 text-[11px] overflow-x-auto whitespace-pre-wrap select-text ${
                               activeTc.passed
-                                ? 'border-[#769656]/60 text-[#95c662]'
-                                : 'border-rose-900/60 text-rose-300'
+                                ? 'border-[#81b64c]/45 text-[#8fc458]'
+                                : 'border-[#ef4444]/45 text-rose-300'
                             }`}
                           >
                             {activeTc.actual || '(Çıxış yoxdur)'}
@@ -983,23 +973,21 @@ export default function Arena({
             </div>
           ) : (
             <div className="space-y-3">
-              {/* Raw Stdout */}
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest block text-[#81b64c] font-bold">
                   Standart Çıxış (stdout):
                 </span>
-                <pre className="text-white bg-[#262421] border border-[#3d3a36] p-2.5 rounded-lg mt-1 font-mono text-xs overflow-x-auto whitespace-pre-wrap select-text">
+                <pre className="text-white bg-[#21201d] border border-white/[0.08] p-2.5 rounded-lg mt-1 font-mono text-xs overflow-x-auto whitespace-pre-wrap select-text">
                   {outputConsole.output ? outputConsole.output : '(Çıxış yoxdur / print edilməyib)'}
                 </pre>
               </div>
 
-              {/* Stderr / Errors */}
               {outputConsole.error && (
                 <div>
-                  <span className="text-[10px] font-mono text-rose-400 uppercase tracking-widest block font-bold">
+                  <span className="text-[10px] font-mono text-[#ef4444] uppercase tracking-widest block font-bold">
                     Xəta / Traceback (stderr):
                   </span>
-                  <pre className="text-rose-300 bg-rose-950/40 border border-rose-900/60 p-2.5 rounded-lg mt-1 font-mono text-xs overflow-x-auto whitespace-pre-wrap select-text">
+                  <pre className="text-rose-300 bg-[#ef4444]/10 border border-[#ef4444]/40 p-2.5 rounded-lg mt-1 font-mono text-xs overflow-x-auto whitespace-pre-wrap select-text">
                     {outputConsole.error}
                   </pre>
                 </div>
@@ -1016,7 +1004,7 @@ export default function Arena({
   // ---------------------------------------------------------------------------
   if (status === 'loading') {
     return (
-      <div className="h-screen w-screen bg-[#262421] flex flex-col items-center justify-center text-[#bababa] font-mono select-none">
+      <div className="h-screen w-screen bg-[#181715] flex flex-col items-center justify-center text-[#bababa] font-mono select-none">
         <div className="w-10 h-10 border-2 border-[#81b64c]/30 border-t-[#81b64c] rounded-full animate-spin mb-4" />
         <p className="text-sm">Otağa qoşulur [{roomCode}]...</p>
       </div>
@@ -1025,13 +1013,13 @@ export default function Arena({
 
   if (status === 'error') {
     return (
-      <div className="h-screen w-screen bg-[#262421] flex flex-col items-center justify-center text-white space-y-4 select-none">
-        <AlertTriangle className="w-12 h-12 text-rose-500 animate-bounce" />
+      <div className="h-screen w-screen bg-[#181715] flex flex-col items-center justify-center text-white space-y-4 select-none">
+        <AlertTriangle className="w-12 h-12 text-[#ef4444] animate-bounce" />
         <h2 className="text-xl font-bold">Otaq Tapılmadı və ya Müddəti Bitib</h2>
         <p className="text-xs text-[#bababa] font-mono">Kod: {roomCode}</p>
         <button
           onClick={() => navigate('/')}
-          className="px-6 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white font-mono text-xs font-bold"
+          className="px-6 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white font-mono text-xs font-bold transition-all"
         >
           Lobbiyə Qayıt
         </button>
@@ -1077,15 +1065,15 @@ export default function Arena({
         : '# Rəqib bu sual üzrə həll kodu təqdim etməyib.';
 
     return (
-      <div className="min-h-screen bg-[#262421] text-white flex flex-col font-sans select-none">
-        <header className="h-16 border-b border-[#3d3a36] bg-[#1f1e1b] px-6 flex items-center justify-between">
+      <div className="min-h-screen bg-[#181715] text-white flex flex-col font-sans select-none">
+        <header className="h-16 border-b border-white/[0.08] bg-[#21201d] px-6 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <Trophy className="w-6 h-6 text-amber-400 animate-pulse" />
+            <Trophy className="w-6 h-6 text-[#f59e0b] animate-pulse" />
             <h1 className="text-lg font-extrabold text-white tracking-wide">YARIŞIN NƏTİCƏLƏRİ</h1>
           </div>
           <button
             onClick={() => navigate('/')}
-            className="px-4 py-2 rounded-xl bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white font-mono text-xs font-extrabold transition-all"
+            className="px-4 py-2 rounded-xl bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white font-mono text-xs font-extrabold transition-all"
           >
             Lobbiyə Qayıt
           </button>
@@ -1094,7 +1082,7 @@ export default function Arena({
         <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 flex flex-col items-center">
           {/* Winner Banner */}
           <div className="text-center my-4">
-            <div className="w-20 h-20 rounded-full bg-[#312e2b] border-2 border-[#81b64c] mx-auto flex items-center justify-center text-amber-400 shadow-2xl mb-3">
+            <div className="w-20 h-20 rounded-full bg-[#2a2825] border-2 border-[#81b64c] mx-auto flex items-center justify-center text-[#f59e0b] shadow-2xl mb-3">
               <Medal className="w-10 h-10 animate-bounce" />
             </div>
             <h2 className="text-3xl font-extrabold text-white">
@@ -1104,7 +1092,7 @@ export default function Arena({
 
             {/* Elo Delta Rating Display (Ranked 1v1 vs Unranked Bot Duel) */}
             {myEloInfo ? (
-              <div className="mt-4 inline-flex items-center space-x-3 px-4 py-2 rounded-xl bg-[#312e2b] border border-[#3d3a36] font-mono shadow-lg">
+              <div className="mt-4 inline-flex items-center space-x-3 px-4 py-2 rounded-xl bg-[#2a2825] border border-white/[0.08] font-mono shadow-lg">
                 <span className="text-xs text-[#bababa]">Elo Reytinqi:</span>
                 <span className="text-xs text-white font-bold">{myEloInfo.oldElo}</span>
                 <span className="text-[#8a8680]">→</span>
@@ -1112,15 +1100,15 @@ export default function Arena({
                 <span
                   className={`px-2 py-0.5 rounded-lg text-xs font-bold ${
                     myEloInfo.delta >= 0
-                      ? 'bg-[#769656]/25 text-[#95c662] border border-[#769656]/60'
-                      : 'bg-rose-950/80 text-rose-400 border border-rose-600/50'
+                      ? 'bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45'
+                      : 'bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/40'
                   }`}
                 >
                   {myEloInfo.delta >= 0 ? `+${myEloInfo.delta}` : myEloInfo.delta} Elo
                 </span>
               </div>
             ) : (isBotDuel || finalResults?.isUnranked) && (
-              <div className="mt-4 inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#312e2b] border border-[#3d3a36] font-mono text-xs text-[#bababa] shadow-lg">
+              <div className="mt-4 inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#2a2825] border border-white/[0.08] font-mono text-xs text-[#bababa] shadow-lg">
                 <span>🤖 Botla Duel — Elo dəyişmir (Unranked)</span>
               </div>
             )}
@@ -1128,10 +1116,10 @@ export default function Arena({
 
           {/* Highlighted Incoming Quick Reaction Banner */}
           {incomingReaction && (
-            <div className="w-full mb-4 p-3.5 rounded-xl bg-[#312e2b] border-2 border-[#81b64c] flex items-center justify-between gap-3 shadow-lg">
+            <div className="w-full mb-4 p-3.5 rounded-xl bg-[#2a2825] border-2 border-[#81b64c] flex items-center justify-between gap-3 shadow-lg">
               <div className="flex items-center space-x-2.5 text-xs">
                 <MessageSquare className="w-4 h-4 text-[#81b64c] shrink-0" />
-                <span className="font-extrabold text-[#95c662]">
+                <span className="font-extrabold text-[#8fc458]">
                   {incomingReaction.senderName}:
                 </span>
                 <span className="font-bold text-white">
@@ -1155,7 +1143,7 @@ export default function Arena({
               className={`px-5 py-2 rounded-xl text-xs font-mono font-bold transition-all ${
                 postMatchTab === 'scoreboard'
                   ? 'bg-[#81b64c] text-white border-b-4 border-[#5d8734]'
-                  : 'bg-[#312e2b] border border-[#3d3a36] text-[#bababa] hover:text-white'
+                  : 'bg-[#2a2825] border border-white/[0.08] text-[#bababa] hover:text-white hover:bg-[#33302c]'
               }`}
             >
               Nəticələr Cədvəli
@@ -1166,7 +1154,7 @@ export default function Arena({
                 className={`flex items-center space-x-1.5 px-5 py-2 rounded-xl text-xs font-mono font-bold transition-all ${
                   postMatchTab === 'inspect'
                     ? 'bg-[#81b64c] text-white border-b-4 border-[#5d8734]'
-                    : 'bg-[#312e2b] border border-[#3d3a36] text-[#bababa] hover:text-white'
+                    : 'bg-[#2a2825] border border-white/[0.08] text-[#bababa] hover:text-white hover:bg-[#33302c]'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -1177,8 +1165,8 @@ export default function Arena({
 
           {postMatchTab === 'scoreboard' ? (
             /* Results Table */
-            <div className="w-full bg-[#312e2b] border border-[#3d3a36] rounded-xl overflow-hidden shadow-2xl">
-              <div className="bg-[#1f1e1b] px-6 py-3.5 border-b border-[#3d3a36] flex items-center justify-between text-xs font-mono font-bold text-[#bababa] uppercase tracking-wider">
+            <div className="w-full bg-[#21201d] border border-white/[0.08] rounded-xl overflow-hidden shadow-2xl">
+              <div className="bg-[#181715] px-6 py-3.5 border-b border-white/[0.08] flex items-center justify-between text-xs font-mono font-bold text-[#bababa] uppercase tracking-wider">
                 <span>Sıra & Oyunçu</span>
                 <div className="flex items-center space-x-8">
                   <span>Həll Edildi</span>
@@ -1186,7 +1174,7 @@ export default function Arena({
                 </div>
               </div>
 
-              <div className="divide-y divide-[#3d3a36]">
+              <div className="divide-y divide-white/[0.06]">
                 {sortedLeaderboard.map((player, idx) => {
                   const isMe = player.userId === user.id;
                   const solvedCount = player.solvedQuestionIds?.length || 0;
@@ -1196,21 +1184,21 @@ export default function Arena({
                     <div
                       key={player.userId}
                       className={`px-6 py-4 flex items-center justify-between transition-colors ${
-                        isMe ? 'bg-[#769656]/15' : 'hover:bg-[#262421]/60'
+                        isMe ? 'bg-[#81b64c]/15' : 'hover:bg-[#2a2825]/60'
                       }`}
                     >
                       <div className="flex items-center space-x-4">
                         <span
                           className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs font-mono ${
                             player.disqualified
-                              ? 'bg-rose-950 text-rose-400 border border-rose-800'
+                              ? 'bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/40'
                               : idx === 0
-                              ? 'bg-amber-400 text-black'
+                              ? 'bg-[#f59e0b] text-black'
                               : idx === 1
                               ? 'bg-gray-300 text-black'
                               : idx === 2
                               ? 'bg-amber-700 text-white'
-                              : 'bg-[#262421] text-[#bababa] border border-[#3d3a36]'
+                              : 'bg-[#2a2825] text-[#bababa] border border-white/[0.08]'
                           }`}
                         >
                           {player.disqualified ? '✕' : idx + 1}
@@ -1226,7 +1214,7 @@ export default function Arena({
                               </span>
                             )}
                             {player.disqualified && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-700/60 font-bold">
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/40 font-bold">
                                 Kənarlaşdırıldı
                               </span>
                             )}
@@ -1236,7 +1224,7 @@ export default function Arena({
 
                       <div className="flex items-center space-x-12 text-sm font-mono font-bold">
                         {player.disqualified ? (
-                          <span className="text-rose-400 text-xs font-mono font-bold uppercase">
+                          <span className="text-[#ef4444] text-xs font-mono font-bold uppercase">
                             Diskvalifikasiya
                           </span>
                         ) : (
@@ -1245,7 +1233,7 @@ export default function Arena({
                               solvedCount === totalQCount
                                 ? 'text-[#81b64c] font-extrabold'
                                 : solvedCount > 0
-                                ? 'text-[#95c662]'
+                                ? 'text-[#8fc458]'
                                 : 'text-[#8a8680]'
                             }
                           >
@@ -1263,8 +1251,8 @@ export default function Arena({
             </div>
           ) : (
             /* Inspect Opponent's Code View */
-            <div className="w-full bg-[#312e2b] border border-[#3d3a36] rounded-xl overflow-hidden shadow-2xl flex flex-col">
-              <div className="bg-[#1f1e1b] px-6 py-3 border-b border-[#3d3a36] flex items-center justify-between">
+            <div className="w-full bg-[#21201d] border border-white/[0.08] rounded-xl overflow-hidden shadow-2xl flex flex-col">
+              <div className="bg-[#181715] px-6 py-3 border-b border-white/[0.08] flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <Code2 className="w-4 h-4 text-[#81b64c]" />
                   <span className="text-xs font-mono font-bold text-white">
@@ -1280,7 +1268,7 @@ export default function Arena({
                       className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all ${
                         inspectQuestionIndex === idx
                           ? 'bg-[#81b64c] text-white shadow-sm'
-                          : 'bg-[#262421] text-[#bababa] hover:text-white border border-[#3d3a36]'
+                          : 'bg-[#2a2825] text-[#bababa] hover:text-white border border-white/[0.08]'
                       }`}
                     >
                       Sual {idx + 1}
@@ -1291,7 +1279,7 @@ export default function Arena({
 
               <div className="h-96 w-full relative">
                 {isMobile ? (
-                  <pre className="p-4 text-xs font-mono text-[#95c662] bg-[#1f1e1b] h-full overflow-y-auto whitespace-pre select-text">
+                  <pre className="p-4 text-xs font-mono text-[#8fc458] bg-[#181715] h-full overflow-y-auto whitespace-pre select-text">
                     {opponentCodeForInspect}
                   </pre>
                 ) : (
@@ -1309,7 +1297,7 @@ export default function Arena({
                       automaticLayout: true,
                       tabSize: 4,
                       padding: { top: 12 },
-                      fontFamily: 'Consolas, Monaco, "Courier New", monospace',
+                      fontFamily: '"JetBrains Mono", Consolas, Monaco, monospace',
                     }}
                   />
                 )}
@@ -1318,14 +1306,14 @@ export default function Arena({
           )}
 
           {/* Post-Match Quick Reaction Chips */}
-          <div className="w-full mt-6 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-4 space-y-3">
+          <div className="w-full mt-6 bg-[#21201d] border border-white/[0.08] rounded-xl p-4 space-y-3">
             <div className="flex items-center justify-between text-xs font-bold text-[#bababa]">
               <span className="flex items-center gap-1.5">
                 <MessageSquare className="w-3.5 h-3.5 text-[#81b64c]" />
                 <span>Sürətli Reaksiyalar</span>
               </span>
               {sentReactionMsg && (
-                <span className="text-[11px] font-mono text-[#95c662]">
+                <span className="text-[11px] font-mono text-[#8fc458]">
                   Göndərildi: "{sentReactionMsg}"
                 </span>
               )}
@@ -1340,8 +1328,8 @@ export default function Arena({
                   onClick={() => handleSendQuickReaction(msg)}
                   className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition-all ${
                     sentReactionMsg === msg
-                      ? 'bg-[#769656]/25 border-[#81b64c] text-[#95c662]'
-                      : 'bg-[#262421] hover:bg-[#3d3a36] border-[#3d3a36] text-white'
+                      ? 'bg-[#81b64c]/20 border-[#81b64c] text-[#8fc458]'
+                      : 'bg-[#2a2825] hover:bg-[#33302c] border-white/[0.08] text-white'
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   {msg}
@@ -1352,7 +1340,7 @@ export default function Arena({
 
           <button
             onClick={() => navigate('/')}
-            className="mt-6 px-8 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] text-white shadow-lg transition-all"
+            className="mt-6 px-8 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white shadow-lg transition-all"
           >
             Əsas Lobbiyə Qayıt
           </button>
@@ -1369,8 +1357,8 @@ export default function Arena({
     const isTournament = room?.mode === 'tournament';
 
     return (
-      <div className="min-h-screen bg-[#262421] text-white flex flex-col font-sans select-none">
-        <header className="h-16 border-b border-[#3d3a36] bg-[#1f1e1b] px-4 sm:px-6 flex items-center justify-between">
+      <div className="min-h-screen bg-[#181715] text-white flex flex-col font-sans select-none">
+        <header className="h-16 border-b border-white/[0.08] bg-[#21201d] px-4 sm:px-6 flex items-center justify-between">
           <button
             onClick={() => navigate('/')}
             className="flex items-center space-x-2 text-xs font-mono text-[#bababa] hover:text-white"
@@ -1383,19 +1371,19 @@ export default function Arena({
             <button
               onClick={handleToggleMute}
               title={isMuted ? 'Səsi Aç' : 'Səsi Söndür'}
-              className="p-2 rounded-xl bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-[#bababa] hover:text-white transition-all"
+              className="p-2 rounded-xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-[#bababa] hover:text-white transition-all"
             >
-              {isMuted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-[#81b64c]" />}
+              {isMuted ? <VolumeX className="w-4 h-4 text-[#ef4444]" /> : <Volume2 className="w-4 h-4 text-[#81b64c]" />}
             </button>
             <div className="flex items-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[#81b64c] animate-ping" />
-              <span className="text-xs font-mono font-bold text-[#95c662]">GÖZLƏMƏ ZALI</span>
+              <span className="text-xs font-mono font-bold text-[#8fc458]">GÖZLƏMƏ ZALI</span>
             </div>
           </div>
         </header>
 
         <main className="flex-1 max-w-2xl w-full mx-auto p-4 sm:p-6 md:p-10 flex flex-col items-center justify-center text-center">
-          <div className="w-16 h-16 rounded-xl bg-[#312e2b] border border-[#3d3a36] flex items-center justify-center text-[#81b64c] mb-6 shadow-xl">
+          <div className="w-16 h-16 rounded-xl bg-[#2a2825] border border-white/[0.08] flex items-center justify-center text-[#81b64c] mb-6 shadow-xl">
             {isTournament ? <Trophy className="w-8 h-8" /> : <Swords className="w-8 h-8" />}
           </div>
 
@@ -1410,17 +1398,17 @@ export default function Arena({
           </p>
 
           {/* Big 6-Character Code Display */}
-          <div className="mt-8 bg-[#312e2b] border border-[#3d3a36] rounded-xl p-4 sm:p-5 flex items-center justify-between w-full max-w-md shadow-xl">
+          <div className="mt-8 bg-[#21201d] border border-white/[0.08] rounded-xl p-4 sm:p-5 flex items-center justify-between w-full max-w-md shadow-xl">
             <div className="text-left font-mono">
               <span className="text-[10px] text-[#bababa] uppercase tracking-widest block font-bold">
                 Otaq Kodu
               </span>
-              <span className="text-2xl font-black text-[#95c662] tracking-[0.2em]">{roomCode}</span>
+              <span className="text-2xl font-black text-[#8fc458] tracking-[0.2em]">{roomCode}</span>
             </div>
 
             <button
               onClick={handleCopyCode}
-              className="flex items-center space-x-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] hover:border-[#81b64c] text-[#95c662] font-mono text-xs font-bold transition-all"
+              className="flex items-center space-x-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#81b64c]/45 text-[#8fc458] font-mono text-xs font-bold transition-all"
             >
               {copiedCode ? (
                 <>
@@ -1437,29 +1425,29 @@ export default function Arena({
           </div>
 
           {/* Live Roster List */}
-          <div className="mt-8 w-full max-w-md bg-[#312e2b] border border-[#3d3a36] rounded-xl p-4 sm:p-5 shadow-xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[#3d3a36] text-xs font-mono">
+          <div className="mt-8 w-full max-w-md bg-[#21201d] border border-white/[0.08] rounded-xl p-4 sm:p-5 shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08] text-xs font-mono">
               <span className="text-white font-bold flex items-center space-x-1.5">
                 <Users className="w-4 h-4 text-[#81b64c]" />
                 <span>Qoşulan Oyunçular ({participants.length})</span>
               </span>
-              <span className="text-[#95c662] font-bold">{questions.length} Sual</span>
+              <span className="text-[#8fc458] font-bold">{questions.length} Sual</span>
             </div>
 
             <div className="mt-3 space-y-2 max-h-48 overflow-y-auto pr-1">
               {participants.map((p) => (
                 <div
                   key={p.userId}
-                  className="bg-[#262421] border border-[#3d3a36] rounded-lg p-2.5 flex items-center justify-between"
+                  className="bg-[#2a2825] border border-white/[0.08] rounded-lg p-2.5 flex items-center justify-between"
                 >
                   <div className="flex items-center space-x-2.5">
-                    <div className="w-7 h-7 rounded-md bg-[#312e2b] border border-[#3d3a36] flex items-center justify-center font-bold text-xs text-[#81b64c]">
+                    <div className="w-7 h-7 rounded-md bg-[#181715] border border-white/[0.08] flex items-center justify-center font-bold text-xs text-[#81b64c]">
                       {p.username.slice(0, 2).toUpperCase()}
                     </div>
                     <span className="text-xs font-bold text-white font-mono">{p.username}</span>
                   </div>
                   {p.userId === user.id && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#769656]/25 text-[#95c662] font-bold">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#81b64c]/20 text-[#8fc458] font-bold">
                       Siz
                     </span>
                   )}
@@ -1472,7 +1460,7 @@ export default function Arena({
           {isTournament && isHost && (
             <button
               onClick={handleStartTournamentMatch}
-              className="mt-8 px-8 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-xl transition-all flex items-center space-x-2"
+              className="mt-8 px-8 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white shadow-xl transition-all flex items-center space-x-2"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>Yarışı Başlat ({participants.length} Oyunçu)</span>
@@ -1499,14 +1487,14 @@ export default function Arena({
   // 14. ACTIVE ARENA SCREEN (status === 'active')
   // ===========================================================================
   return (
-    <div className="flex flex-col min-h-screen md:h-screen w-full bg-[#262421] text-white font-sans select-none md:overflow-hidden relative pb-16 md:pb-0">
+    <div className="flex flex-col min-h-screen md:h-screen w-full bg-[#181715] text-white font-sans select-none md:overflow-hidden relative pb-16 md:pb-0">
       {/* ---------------------------------------------------------------------
           PROMINENT HIGH-VISIBILITY WARNING OVERLAY (WARNING 1 & 2)
       ---------------------------------------------------------------------- */}
       {showWarningModal && !isDisqualified && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center z-50 p-6">
-          <div className="bg-[#312e2b] border-2 border-rose-500 rounded-2xl max-w-lg w-full p-8 text-center space-y-5 shadow-2xl">
-            <div className="w-16 h-16 rounded-xl bg-rose-950/80 border-2 border-rose-500 mx-auto flex items-center justify-center text-rose-400 animate-pulse">
+          <div className="bg-[#21201d] border-2 border-[#ef4444] rounded-2xl max-w-lg w-full p-8 text-center space-y-5 shadow-2xl">
+            <div className="w-16 h-16 rounded-xl bg-[#ef4444]/15 border-2 border-[#ef4444] mx-auto flex items-center justify-center text-[#ef4444] animate-pulse">
               <ShieldAlert className="w-9 h-9" />
             </div>
 
@@ -1514,7 +1502,7 @@ export default function Arena({
               ⚠️ Xəbərdarlıq ({showWarningModal.count}/3)
             </h3>
 
-            <div className="p-4 bg-[#262421] border border-rose-600/60 rounded-xl text-xs font-mono text-rose-100 font-bold leading-relaxed">
+            <div className="p-4 bg-[#181715] border border-[#ef4444]/50 rounded-xl text-xs font-mono text-rose-100 font-bold leading-relaxed">
               ⚠️ XƏBƏRDARLIQ ({showWarningModal.count}/3): Pəncərəni tərk etmək qadağandır! 3-cü xəbərdarlıqda oyundan atılacaqsınız.
             </div>
 
@@ -1524,7 +1512,7 @@ export default function Arena({
 
             <button
               onClick={() => setShowWarningModal(null)}
-              className="w-full py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider bg-rose-600 hover:bg-rose-500 border-b-4 border-rose-800 text-white shadow-xl transition-all active:scale-95"
+              className="w-full py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#ef4444] hover:bg-rose-500 border-b-4 border-rose-800 text-white shadow-xl transition-all active:scale-95"
             >
               Başa düşdüm, oyuna qayıt
             </button>
@@ -1537,21 +1525,21 @@ export default function Arena({
       ---------------------------------------------------------------------- */}
       {isDisqualified && (
         <div className="fixed inset-0 bg-black/95 backdrop-blur-xl flex items-center justify-center z-[100] p-6">
-          <div className="bg-[#312e2b] border-2 border-rose-600 rounded-2xl max-w-lg w-full p-8 text-center space-y-6 shadow-2xl">
-            <div className="w-20 h-20 rounded-full bg-rose-950/90 border-2 border-rose-500 mx-auto flex items-center justify-center text-rose-400 animate-bounce">
-              <Ban className="w-10 h-10 text-rose-400" />
+          <div className="bg-[#21201d] border-2 border-[#ef4444] rounded-2xl max-w-lg w-full p-8 text-center space-y-6 shadow-2xl">
+            <div className="w-20 h-20 rounded-full bg-[#ef4444]/15 border-2 border-[#ef4444] mx-auto flex items-center justify-center text-[#ef4444] animate-bounce">
+              <Ban className="w-10 h-10 text-[#ef4444]" />
             </div>
 
-            <h2 className="text-2xl font-black text-rose-400 tracking-wider font-mono">
+            <h2 className="text-2xl font-black text-[#ef4444] tracking-wider font-mono">
               DİSKVALİFİKASİYA OLUNDUNUZ!
             </h2>
 
-            <div className="p-4 bg-[#262421] border border-rose-600/80 rounded-xl text-sm font-mono text-rose-100 font-bold leading-relaxed">
+            <div className="p-4 bg-[#181715] border border-[#ef4444]/60 rounded-xl text-sm font-mono text-rose-100 font-bold leading-relaxed">
               🚫 3 xəbərdarlıq limitini aşdığınız üçün oyundan kənarlaşdırıldınız!
             </div>
 
             <div className="flex items-center justify-center space-x-2.5 text-xs font-mono text-[#bababa] pt-2">
-              <div className="w-4 h-4 border-2 border-rose-500/30 border-t-rose-500 rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-[#ef4444]/30 border-t-[#ef4444] rounded-full animate-spin" />
               <span>Əsas menyuya yönləndirilirsiniz (2.5 saniyə)...</span>
             </div>
           </div>
@@ -1562,12 +1550,12 @@ export default function Arena({
           PLAYER KICKED NOTIFICATION BANNER (FOR REMAINING PLAYERS)
       ---------------------------------------------------------------------- */}
       {kickedNotification && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 bg-[#312e2b] border border-rose-500 text-rose-200 px-5 py-2.5 rounded-xl shadow-2xl flex items-center space-x-3 text-xs font-mono font-bold">
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 animate-bounce" />
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 bg-[#21201d] border border-[#ef4444] text-rose-200 px-5 py-2.5 rounded-xl shadow-2xl flex items-center space-x-3 text-xs font-mono font-bold">
+          <AlertTriangle className="w-4 h-4 text-[#ef4444] shrink-0 animate-bounce" />
           <span>{kickedNotification}</span>
           <button
             onClick={() => setKickedNotification(null)}
-            className="text-rose-400 hover:text-white ml-2 text-sm"
+            className="text-[#ef4444] hover:text-white ml-2 text-sm"
           >
             ✕
           </button>
@@ -1576,7 +1564,7 @@ export default function Arena({
 
       {/* Daily Challenge Completed Toast */}
       {dailyCompletedToast && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 bg-[#312e2b] border-2 border-[#81b64c] text-[#95c662] px-5 py-2.5 rounded-xl shadow-2xl flex items-center space-x-3 text-xs font-mono font-bold">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 bg-[#21201d] border-2 border-[#81b64c] text-[#8fc458] px-5 py-2.5 rounded-xl shadow-2xl flex items-center space-x-3 text-xs font-mono font-bold">
           <span>{dailyCompletedToast}</span>
           <button
             type="button"
@@ -1591,14 +1579,14 @@ export default function Arena({
       {/* ---------------------------------------------------------------------
           TOP BAR: BRANDING, OPPONENT PROGRESS, QUESTION TABS & TIMER
       ---------------------------------------------------------------------- */}
-      <header className="h-14 border-b border-[#3d3a36] bg-[#1f1e1b] px-3 sm:px-4 flex items-center justify-between shrink-0 shadow-md sticky top-0 z-30">
+      <header className="h-14 border-b border-white/[0.08] bg-[#21201d] px-3 sm:px-4 flex items-center justify-between shrink-0 shadow-md sticky top-0 z-30">
         {/* Left: Branding & Room Code (or Back to Practice List button) */}
         <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
           {isSoloPractice ? (
             <button
               type="button"
               onClick={() => navigate('/?tab=practice')}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] text-xs font-bold text-white transition-colors"
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-xs font-bold text-white transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#81b64c]" />
               <span>← Məşq Siyahısına Qayıt</span>
@@ -1609,7 +1597,7 @@ export default function Arena({
                 type="button"
                 onClick={() => navigate('/')}
                 title="Lobbiyə Qayıt"
-                className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#81b64c] border-b-2 border-[#5d8734] text-sm hover:bg-[#95c662] transition-colors"
+                className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#81b64c] border-b-2 border-[#5d8734] text-sm hover:bg-[#8fc458] transition-colors"
               >
                 <span>⚔️</span>
               </button>
@@ -1617,7 +1605,7 @@ export default function Arena({
                 <h1 className="text-xs sm:text-sm font-extrabold tracking-tight text-white leading-tight">
                   Code<span className="text-[#81b64c]">Clash</span>
                 </h1>
-                <span className="text-[10px] font-mono text-[#95c662] font-bold tracking-wider">
+                <span className="text-[10px] font-mono text-[#8fc458] font-bold tracking-wider">
                   {roomCode}
                 </span>
               </div>
@@ -1626,11 +1614,11 @@ export default function Arena({
 
           {/* Opponent Live Status & Solved Progress (Desktop) */}
           {!isSoloPractice && opponentParticipant && (
-            <div className="hidden lg:flex items-center space-x-2 pl-3 border-l border-[#3d3a36]">
-              <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#312e2b] border border-[#3d3a36] text-white text-xs font-mono">
+            <div className="hidden lg:flex items-center space-x-2 pl-3 border-l border-white/[0.08]">
+              <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#2a2825] border border-white/[0.08] text-white text-xs font-mono">
                 <Zap className="w-3.5 h-3.5 text-[#81b64c] animate-pulse" />
                 <span className="font-bold">
-                  ⚡ {opponentParticipant.username}: <span className="text-[#95c662]">{opponentSolvedCount}/{questions.length}</span>
+                  Rəqib: <span className="text-[#8fc458]">{opponentSolvedCount}/{questions.length}</span>
                 </span>
               </div>
               {oppStat?.statusText && (
@@ -1642,7 +1630,7 @@ export default function Arena({
           )}
 
           {!isSoloPractice && warningCount > 0 && (
-            <div className="flex items-center space-x-1 px-2 py-0.5 rounded-full bg-rose-950 text-rose-400 border border-rose-600/50 text-[10px] font-mono font-bold">
+            <div className="flex items-center space-x-1 px-2 py-0.5 rounded-full bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/40 text-[10px] font-mono font-bold">
               <AlertTriangle className="w-3 h-3" />
               <span>{warningCount}/3</span>
             </div>
@@ -1650,7 +1638,7 @@ export default function Arena({
         </div>
 
         {/* Center: Question Tabs (Sual 1, Sual 2, Sual 3...) */}
-        <div className="flex items-center space-x-1 sm:space-x-1.5 bg-[#262421] p-1 rounded-xl border border-[#3d3a36] overflow-x-auto scrollbar-none max-w-[125px] xs:max-w-[180px] sm:max-w-none">
+        <div className="flex items-center space-x-1 sm:space-x-1.5 bg-[#181715] p-1 rounded-xl border border-white/[0.08] overflow-x-auto scrollbar-none max-w-[125px] xs:max-w-[180px] sm:max-w-none">
           {questions.map((q, idx) => {
             const isSolved = userSolvedIds.includes(q.id);
             const isActive = activeQuestionIndex === idx;
@@ -1666,7 +1654,7 @@ export default function Arena({
                 className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-mono font-bold flex items-center space-x-1 sm:space-x-1.5 transition-all shrink-0 ${
                   isActive
                     ? 'bg-[#81b64c] text-white shadow-sm'
-                    : 'text-[#bababa] hover:text-white hover:bg-[#312e2b]'
+                    : 'text-[#bababa] hover:text-white hover:bg-[#2a2825]'
                 }`}
               >
                 {isSolved ? (
@@ -1682,45 +1670,48 @@ export default function Arena({
 
         {/* Right: Sound Toggle, Timer & Desktop Submit Button */}
         <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
-          {/* Web Audio Mute Toggle Button */}
           <button
             onClick={handleToggleMute}
             title={isMuted ? 'Səsi Aç' : 'Səsi Söndür'}
-            className="p-1.5 sm:p-2 rounded-lg bg-[#262421] border border-[#3d3a36] text-[#bababa] hover:text-white transition-all"
+            className="p-1.5 sm:p-2 rounded-lg bg-[#2a2825] border border-white/[0.08] text-[#bababa] hover:text-white transition-all"
           >
             {isMuted ? (
-              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400" />
+              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#ef4444]" />
             ) : (
               <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#81b64c]" />
             )}
           </button>
 
           {isSoloPractice ? (
-            <div className="hidden sm:flex items-center space-x-1.5 text-xs font-mono font-bold text-[#95c662] bg-[#262421] px-3 py-1.5 rounded-lg border border-[#3d3a36]">
+            <div className="hidden sm:flex items-center space-x-1.5 text-xs font-mono font-bold text-[#8fc458] bg-[#181715] px-3 py-1.5 rounded-lg border border-white/[0.08]">
               <span>{isDailyChallenge ? '🔥 Gündəlik Məsələ' : '🧩 Fərdi Məşq'}</span>
             </div>
           ) : (
-            <div className="flex items-center space-x-1 sm:space-x-1.5 text-xs sm:text-sm font-mono font-bold text-white bg-[#262421] px-2 sm:px-3 py-1.5 rounded-lg border border-[#3d3a36]">
+            <div
+              className={`flex items-center space-x-1 sm:space-x-1.5 text-xs sm:text-sm font-mono font-bold px-2.5 sm:px-3 py-1.5 rounded-lg border ${
+                remainingSeconds <= 60
+                  ? 'bg-[#ef4444]/15 border-[#ef4444]/50 text-[#ef4444] animate-pulse'
+                  : 'bg-[#181715] border-white/[0.08] text-white'
+              }`}
+            >
               <Clock
                 className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
-                  remainingSeconds <= 60 ? 'text-rose-400 animate-bounce' : 'text-[#81b64c]'
+                  remainingSeconds <= 60 ? 'text-[#ef4444]' : 'text-[#81b64c]'
                 }`}
               />
-              <span className={remainingSeconds <= 60 ? 'text-rose-400' : 'text-white'}>
-                {formatTimer(remainingSeconds)}
-              </span>
+              <span>{formatTimer(remainingSeconds)}</span>
             </div>
           )}
 
-          {/* Desktop "Kodu Yoxla" Button (Hidden on Mobile) */}
+          {/* Desktop "Göndər" Button */}
           <button
             onClick={handleSubmitCode}
             disabled={isSubmitting || status !== 'active' || isDisqualified}
-            title="Kodu Yoxla (Ctrl + Enter)"
-            className={`hidden md:flex items-center space-x-2 px-5 py-2 rounded-lg font-extrabold text-xs uppercase tracking-wider transition-all shadow-md ${
+            title="Kodu Yoxla və Göndər (Ctrl + Enter)"
+            className={`hidden md:flex items-center space-x-2 px-5 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-all shadow-md ${
               isSubmitting
-                ? 'bg-amber-600 text-white cursor-wait'
-                : 'bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[2px] text-white disabled:opacity-40 disabled:cursor-not-allowed'
+                ? 'bg-[#f59e0b] text-black cursor-wait'
+                : 'bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white disabled:opacity-40 disabled:cursor-not-allowed'
             }`}
           >
             {isSubmitting ? (
@@ -1731,7 +1722,7 @@ export default function Arena({
             ) : (
               <>
                 <Send className="w-3.5 h-3.5" />
-                <span>Kodu Yoxla</span>
+                <span>✓ Göndər</span>
               </>
             )}
           </button>
@@ -1739,28 +1730,28 @@ export default function Arena({
       </header>
 
       {/* ---------------------------------------------------------------------
-          MOBILE 3-TAB SWITCHER BAR (< 768px)
+          MOBILE 3-TAB SEGMENTED SWITCHER (< 768px): Məsələ / Kod / Nəticə
       ---------------------------------------------------------------------- */}
-      <div className="md:hidden flex items-center border-b border-[#3d3a36] bg-[#1f1e1b] px-2 py-1.5 shrink-0 sticky top-14 z-20 gap-1">
+      <div className="md:hidden flex items-center border-b border-white/[0.08] bg-[#21201d] px-2 py-1.5 shrink-0 sticky top-14 z-20 gap-1">
         <button
           type="button"
           onClick={() => setMobileTab('question')}
-          className={`flex-1 py-2 px-2 rounded-lg text-xs font-mono font-bold flex items-center justify-center space-x-1.5 transition-all ${
+          className={`flex-1 py-2 px-2 rounded-xl text-xs font-mono font-bold flex items-center justify-center space-x-1.5 transition-all border ${
             mobileTab === 'question'
-              ? 'bg-[#312e2b] text-[#95c662] border border-[#81b64c]/60'
-              : 'text-[#bababa] hover:text-white'
+              ? 'bg-[#2a2825] text-[#8fc458] border-[#81b64c]/45'
+              : 'text-[#bababa] border-transparent hover:text-white'
           }`}
         >
-          <span>📄 Sual</span>
+          <span>📄 Məsələ</span>
         </button>
 
         <button
           type="button"
           onClick={() => setMobileTab('code')}
-          className={`flex-1 py-2 px-2 rounded-lg text-xs font-mono font-bold flex items-center justify-center space-x-1.5 transition-all ${
+          className={`flex-1 py-2 px-2 rounded-xl text-xs font-mono font-bold flex items-center justify-center space-x-1.5 transition-all border ${
             mobileTab === 'code'
-              ? 'bg-[#312e2b] text-[#95c662] border border-[#81b64c]/60'
-              : 'text-[#bababa] hover:text-white'
+              ? 'bg-[#2a2825] text-[#8fc458] border-[#81b64c]/45'
+              : 'text-[#bababa] border-transparent hover:text-white'
           }`}
         >
           <span>💻 Kod</span>
@@ -1769,35 +1760,32 @@ export default function Arena({
         <button
           type="button"
           onClick={() => setMobileTab('terminal')}
-          className={`flex-1 py-2 px-2 rounded-lg text-xs font-mono font-bold flex items-center justify-center space-x-1.5 transition-all relative ${
+          className={`flex-1 py-2 px-2 rounded-xl text-xs font-mono font-bold flex items-center justify-center space-x-1.5 transition-all relative border ${
             mobileTab === 'terminal'
-              ? 'bg-[#312e2b] text-[#95c662] border border-[#81b64c]/60'
-              : 'text-[#bababa] hover:text-white'
+              ? 'bg-[#2a2825] text-[#8fc458] border-[#81b64c]/45'
+              : 'text-[#bababa] border-transparent hover:text-white'
           }`}
         >
-          <span>🖥️ Terminal</span>
+          <span>🖥️ Nəticə</span>
           {outputConsole && (
             <span
               className={`w-2 h-2 rounded-full absolute top-1.5 right-2 ${
-                outputConsole.isCorrect ? 'bg-[#81b64c]' : 'bg-rose-500'
+                outputConsole.isCorrect ? 'bg-[#81b64c]' : 'bg-[#ef4444]'
               }`}
             />
           )}
         </button>
       </div>
 
-      {/* ---------------------------------------------------------------------
-          MOBILE LAYOUT TABS (< 768px)
-      ---------------------------------------------------------------------- */}
-      <div className="md:hidden flex-1 flex flex-col overflow-y-auto bg-[#262421]">
-        {/* Tab 1: Question Description & Collapsible Leaderboard */}
+      {/* MOBILE LAYOUT TABS (< 768px) */}
+      <div className="md:hidden flex-1 flex flex-col overflow-y-auto bg-[#181715]">
         {mobileTab === 'question' && (
           <div className="p-4 space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#3d3a36]">
+            <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
               <span className="text-xs font-mono font-bold text-[#bababa]">
                 Sual {activeQuestionIndex + 1} / {questions.length} • {currentQuestion?.topic || 'Python'}
               </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45">
                 Python 3.10
               </span>
             </div>
@@ -1806,17 +1794,34 @@ export default function Arena({
               {currentQuestion?.title || 'Sual Yüklənir...'}
             </h2>
 
-            {/* Clean Line Breaks in Problem Statement */}
+            {!isSoloPractice && opponentParticipant && (
+              <div className="bg-[#21201d] border border-white/[0.08] rounded-xl p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[#bababa]">{opponentParticipant.username}</span>
+                  <span className="text-[#8fc458] font-bold">
+                    {opponentSolvedCount}/{questions.length}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-[#181715] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#81b64c] transition-all duration-300"
+                    style={{
+                      width: `${questions.length ? (opponentSolvedCount / questions.length) * 100 : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="whitespace-pre-wrap break-words font-sans text-sm leading-7 text-[#e6e6e6] select-text">
               {formatProblemStatement(currentQuestion?.problem_statement)}
             </div>
 
-            {/* Collapsible Mobile Live Leaderboard */}
-            <div className="mt-6 pt-4 border-t border-[#3d3a36]">
+            <div className="mt-6 pt-4 border-t border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => setShowMobileLeaderboard((prev) => !prev)}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#312e2b] border border-[#3d3a36] text-xs font-mono font-bold text-white"
+                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#21201d] border border-white/[0.08] text-xs font-mono font-bold text-white"
               >
                 <span className="flex items-center space-x-2">
                   <Trophy className="w-4 h-4 text-[#81b64c]" />
@@ -1830,15 +1835,12 @@ export default function Arena({
               </button>
 
               {showMobileLeaderboard && (
-                <div className="mt-2.5 space-y-2">
-                  {renderLeaderboardList()}
-                </div>
+                <div className="mt-2.5 space-y-2">{renderLeaderboardList()}</div>
               )}
             </div>
           </div>
         )}
 
-        {/* Tab 2: Full-Height Instant Mobile Code Editor */}
         {mobileTab === 'code' && (
           <div className="p-2 sm:p-3 flex-1 flex flex-col min-h-[420px]">
             <MobileCodeEditor
@@ -1850,7 +1852,6 @@ export default function Arena({
           </div>
         )}
 
-        {/* Tab 3: Full-Height Terminal Output & Test Cases */}
         {mobileTab === 'terminal' && (
           <div className="p-2 sm:p-3 flex-1 flex flex-col min-h-[400px]">
             {renderTerminalPanel()}
@@ -1862,31 +1863,49 @@ export default function Arena({
           DESKTOP MAIN ARENA SPLIT VIEW (>= 768px)
       ---------------------------------------------------------------------- */}
       <div className="hidden md:flex flex-1 flex-row overflow-hidden">
-        {/* Left Panel: Problem Statement & Live Scoreboard (38%) */}
-        <section className="w-[38%] border-r border-[#3d3a36] flex flex-col bg-[#312e2b] overflow-hidden">
-          <div className="h-10 border-b border-[#3d3a36] bg-[#1f1e1b] px-4 flex items-center justify-between">
+        {/* Left Panel: Problem Statement, Opponent Progress Bar & Live Scoreboard */}
+        <section className="w-[38%] border-r border-white/[0.08] flex flex-col bg-[#21201d] overflow-hidden">
+          <div className="h-10 border-b border-white/[0.08] bg-[#1b1a17] px-4 flex items-center justify-between">
             <span className="text-xs font-mono font-bold text-[#bababa]">
               Sual {activeQuestionIndex + 1} / {questions.length} • {currentQuestion?.topic || 'Python'}
             </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase bg-[#769656]/25 text-[#95c662] border border-[#769656]/50">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase bg-[#81b64c]/20 text-[#8fc458] border border-[#81b64c]/45">
               Python 3.10
             </span>
           </div>
 
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
-            <div>
-              <h2 className="text-base font-extrabold text-white tracking-wide">
-                {currentQuestion?.title || 'Sual Yüklənir...'}
-              </h2>
-            </div>
+            <h2 className="text-base font-extrabold text-white tracking-wide">
+              {currentQuestion?.title || 'Sual Yüklənir...'}
+            </h2>
 
-            {/* Clean Line Breaks in Problem Statement: font-sans text-sm leading-7 text-slate-200 */}
+            {/* Opponent Live Progress Bar */}
+            {!isSoloPractice && opponentParticipant && (
+              <div className="bg-[#181715] border border-white/[0.08] rounded-xl p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[#bababa] font-bold">
+                    Rəqib: <span className="text-white">{opponentParticipant.username}</span>
+                  </span>
+                  <span className="text-[#8fc458] font-extrabold">
+                    {opponentSolvedCount}/{questions.length}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-[#2a2825] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#81b64c] transition-all duration-300"
+                    style={{
+                      width: `${questions.length ? (opponentSolvedCount / questions.length) * 100 : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="whitespace-pre-wrap break-words font-sans text-sm leading-7 text-[#e6e6e6] select-text">
               {formatProblemStatement(currentQuestion?.problem_statement)}
             </div>
 
-            {/* Live Scoreboard */}
-            <div className="mt-8 pt-4 border-t border-[#3d3a36]">
+            <div className="mt-8 pt-4 border-t border-white/[0.08]">
               <h3 className="text-xs font-mono font-bold uppercase text-[#bababa] mb-3 flex items-center justify-between">
                 <span>Canlı Liderlik Cədvəli</span>
                 <span className="text-[10px] text-[#8a8680]">{participants.length} Oyunçu</span>
@@ -1897,11 +1916,10 @@ export default function Arena({
           </div>
         </section>
 
-        {/* Right Panel: Pro Monaco Editor (Top 62%) & 2-Tab Terminal Output (Bottom 38%) */}
-        <section className="flex-1 flex flex-col bg-[#1f1e1b] overflow-hidden">
-          {/* Top: Code Editor */}
-          <div className="h-[62%] flex flex-col border-b border-[#3d3a36] relative">
-            <div className="h-9 bg-[#312e2b] px-4 flex items-center justify-between border-b border-[#3d3a36]">
+        {/* Right Panel: Monaco Editor (Top 62%) & Docked Terminal (Bottom 38%) */}
+        <section className="flex-1 flex flex-col bg-[#181715] overflow-hidden">
+          <div className="h-[62%] flex flex-col border-b border-white/[0.08] relative">
+            <div className="h-10 bg-[#21201d] px-4 flex items-center justify-between border-b border-white/[0.08]">
               <div className="flex items-center space-x-2">
                 <Code2 className="w-3.5 h-3.5 text-[#81b64c]" />
                 <span className="text-xs font-mono text-white font-semibold">
@@ -1912,16 +1930,22 @@ export default function Arena({
                 </span>
               </div>
 
-              {/* Reset Code Button */}
-              <div className="flex items-center space-x-3">
-                <span className="text-[10px] font-mono text-[#bababa] hidden sm:inline">
-                  Avtomatik saxlanılır
-                </span>
+              <div className="flex items-center space-x-2.5">
+                <button
+                  type="button"
+                  onClick={handleSubmitCode}
+                  disabled={isSubmitting || status !== 'active' || isDisqualified}
+                  className="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-[#8fc458] text-[11px] font-mono font-bold transition-all disabled:opacity-40"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  <span>▶ Test Et</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleResetCode}
                   title="Başlanğıc koda geri qaytar"
-                  className="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#262421] hover:bg-[#3d3a36] border border-[#3d3a36] text-[#bababa] hover:text-white text-[11px] font-mono transition-all"
+                  className="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] text-[#bababa] hover:text-white text-[11px] font-mono transition-all"
                 >
                   <RotateCcw className="w-3 h-3 text-[#81b64c]" />
                   <span>Kodu Sıfırla</span>
@@ -1952,28 +1976,25 @@ export default function Arena({
                   tabSize: 4,
                   padding: { top: 12 },
                   renderLineHighlight: 'all',
-                  fontFamily: 'Consolas, Monaco, "Courier New", monospace',
+                  fontFamily: '"JetBrains Mono", Consolas, Monaco, monospace',
                 }}
               />
             </div>
           </div>
 
-          {/* Bottom: 2-Tab Execution Console Panel (Test Cases vs Raw Console) */}
-          <div className="h-[38%] flex flex-col bg-[#1f1e1b] p-2">
+          <div className="h-[38%] flex flex-col bg-[#181715] p-2">
             {renderTerminalPanel()}
           </div>
         </section>
       </div>
 
-      {/* ---------------------------------------------------------------------
-          STICKY BOTTOM ACTION BAR ON MOBILE (< 768px)
-      ---------------------------------------------------------------------- */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#1f1e1b]/95 backdrop-blur-md border-t border-[#3d3a36] p-2.5 flex items-center space-x-2.5 shadow-2xl">
+      {/* STICKY BOTTOM ACTION BAR ON MOBILE (< 768px) */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#21201d]/95 backdrop-blur-md border-t border-white/[0.08] p-2.5 flex items-center space-x-2.5 shadow-2xl">
         <button
           type="button"
           onClick={handleSubmitCode}
           disabled={isSubmitting || status !== 'active' || isDisqualified}
-          className="flex-1 py-3 px-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#312e2b] hover:bg-[#3d3a36] border border-[#3d3a36] border-b-4 border-b-[#1a1916] active:scale-95 text-white flex items-center justify-center space-x-1.5 disabled:opacity-40 transition-all"
+          className="flex-1 py-3 px-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] active:translate-y-[1px] text-white flex items-center justify-center space-x-1.5 disabled:opacity-40 transition-all"
         >
           {isSubmitting ? (
             <>
@@ -1983,7 +2004,7 @@ export default function Arena({
           ) : (
             <>
               <Play className="w-3.5 h-3.5 fill-current text-[#81b64c]" />
-              <span>▶ Yoxla</span>
+              <span>▶ Test Et</span>
             </>
           )}
         </button>
@@ -1992,7 +2013,7 @@ export default function Arena({
           type="button"
           onClick={handleSubmitCode}
           disabled={isSubmitting || status !== 'active' || isDisqualified}
-          className="flex-1 py-3 px-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:scale-95 text-white flex items-center justify-center space-x-1.5 shadow-lg disabled:opacity-40 transition-all"
+          className="flex-1 py-3 px-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white flex items-center justify-center space-x-1.5 shadow-lg disabled:opacity-40 transition-all"
         >
           {isSubmitting ? (
             <>
@@ -2002,7 +2023,7 @@ export default function Arena({
           ) : (
             <>
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>✓ Təsdiqlə</span>
+              <span>✓ Göndər</span>
             </>
           )}
         </button>

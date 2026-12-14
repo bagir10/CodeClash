@@ -28,9 +28,6 @@ export default function Auth() {
     isRedirecting ? 'Giriş təsdiqlənir, zəhmət olmasa gözləyin...' : ''
   );
 
-  // ---------------------------------------------------------------------------
-  // ERROR TRANSLATION HELPER (AZERBAIJANI)
-  // ---------------------------------------------------------------------------
   const translateError = (msg) => {
     if (!msg) return 'Bilinməyən xəta baş verdi.';
     if (msg.includes('Invalid login credentials')) {
@@ -51,9 +48,6 @@ export default function Auth() {
     return msg;
   };
 
-  // ---------------------------------------------------------------------------
-  // GOOGLE OAUTH LOGIN
-  // ---------------------------------------------------------------------------
   const handleGoogleSignIn = async () => {
     try {
       setErrorMsg('');
@@ -79,9 +73,6 @@ export default function Auth() {
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // EMAIL / PASSWORD SUBMIT (SIGN IN OR SIGN UP)
-  // ---------------------------------------------------------------------------
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -110,7 +101,6 @@ export default function Auth() {
       setLoading(true);
 
       if (isSignUp) {
-        // Sign Up with custom username stored in metadata
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password: cleanPass,
@@ -131,7 +121,6 @@ export default function Auth() {
           setSuccessMsg('Qeydiyyat uğurla tamamlandı!');
         }
       } else {
-        // Sign In
         const { error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password: cleanPass,
@@ -147,23 +136,28 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen bg-[#262421] text-white flex items-center justify-center p-4 relative overflow-hidden select-none font-sans">
-      <div className="w-full max-w-md bg-[#312e2b] border border-[#3d3a36] rounded-2xl p-8 shadow-2xl relative z-10">
-        {/* Brand Header */}
-        <div className="flex flex-col items-center text-center mb-7">
-          <div className="w-14 h-14 rounded-xl bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center shadow-lg mb-4 text-3xl">
-            <span role="img" aria-label="CodeClash">⚔️</span>
+    <div className="min-h-screen bg-[#181715] text-white flex items-center justify-center p-4 relative overflow-hidden select-none">
+      {/* Subtle Tactical Ambient Glow */}
+      <div
+        className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full opacity-15 blur-3xl"
+        style={{ background: 'radial-gradient(circle, #81b64c 0%, transparent 70%)' }}
+      />
+
+      <div className="w-full max-w-md bg-[#21201d] border border-white/[0.08] rounded-2xl p-7 sm:p-8 shadow-2xl relative z-10">
+        {/* Clean Brand Header (No Subtitle) */}
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="w-13 h-13 rounded-xl bg-[#81b64c] border-b-4 border-[#5d8734] flex items-center justify-center shadow-lg mb-3.5 text-2xl">
+            <span role="img" aria-label="CodeClash">
+              ⚔️
+            </span>
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">
             Code<span className="text-[#81b64c]">Clash</span>
           </h1>
-          <p className="text-xs text-[#bababa] font-mono tracking-wider mt-1">
-            REAL-TIME PYTHON BATTLE ARENA
-          </p>
         </div>
 
         {/* Mode Switch Tabs */}
-        <div className="flex p-1 bg-[#1f1e1b] border border-[#3d3a36] rounded-xl mb-6">
+        <div className="flex p-1 bg-[#181715] border border-white/[0.08] rounded-xl mb-5">
           <button
             type="button"
             onClick={() => {
@@ -201,7 +195,7 @@ export default function Auth() {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={googleLoading || loading}
-          className="w-full py-2.5 px-4 bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] hover:border-[#81b64c]/60 rounded-xl text-xs font-bold text-white transition-all flex items-center justify-center space-x-3 mb-6 shadow-sm disabled:opacity-50"
+          className="w-full py-2.5 px-4 bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#81b64c]/45 rounded-xl text-xs font-bold text-white transition-all flex items-center justify-center space-x-3 mb-5 disabled:opacity-50"
         >
           {googleLoading ? (
             <div className="w-4 h-4 border-2 border-[#81b64c]/30 border-t-[#81b64c] rounded-full animate-spin" />
@@ -229,23 +223,23 @@ export default function Auth() {
         </button>
 
         {/* Divider */}
-        <div className="relative flex items-center justify-center mb-6">
-          <div className="border-t border-[#3d3a36] w-full" />
-          <span className="bg-[#312e2b] px-3 text-[11px] font-mono text-[#bababa] uppercase tracking-wider">
+        <div className="relative flex items-center justify-center mb-5">
+          <div className="border-t border-white/[0.08] w-full" />
+          <span className="bg-[#21201d] px-3 text-[11px] font-mono text-[#bababa] uppercase tracking-wider">
             və ya e-poçt ilə
           </span>
         </div>
 
         {/* Feedback Messages */}
         {errorMsg && (
-          <div className="mb-5 p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs flex items-center space-x-2.5">
-            <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+          <div className="mb-4 p-3 rounded-xl bg-[#ef4444]/10 border border-[#ef4444]/40 text-rose-200 text-xs flex items-center space-x-2.5">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-[#ef4444]" />
             <span className="leading-snug">{errorMsg}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="mb-5 p-3 rounded-xl bg-[#769656]/25 border border-[#81b64c]/60 text-[#95c662] text-xs flex items-center space-x-2.5">
+          <div className="mb-4 p-3 rounded-xl bg-[#81b64c]/15 border border-[#81b64c]/45 text-[#8fc458] text-xs flex items-center space-x-2.5">
             <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[#81b64c]" />
             <span className="leading-snug">{successMsg}</span>
           </div>
@@ -253,7 +247,6 @@ export default function Auth() {
 
         {/* Credentials Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Username Field (Sign Up Only) */}
           {isSignUp && (
             <div>
               <label className="block text-[11px] font-mono text-[#bababa] mb-1.5 font-medium">
@@ -268,13 +261,12 @@ export default function Auth() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Məs: ProCoder42"
-                  className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
+                  className="w-full bg-[#181715] border border-white/[0.08] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
                 />
               </div>
             </div>
           )}
 
-          {/* Email Field */}
           <div>
             <label className="block text-[11px] font-mono text-[#bababa] mb-1.5 font-medium">
               E-poçt ünvanı:
@@ -287,12 +279,11 @@ export default function Auth() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="adiniz@example.com"
-                className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
+                className="w-full bg-[#181715] border border-white/[0.08] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
               />
             </div>
           </div>
 
-          {/* Password Field */}
           <div>
             <label className="block text-[11px] font-mono text-[#bababa] mb-1.5 font-medium">
               Şifrə:
@@ -306,21 +297,15 @@ export default function Auth() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-[#262421] border border-[#3d3a36] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
+                className="w-full bg-[#181715] border border-white/[0.08] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#6d6963] focus:outline-none focus:border-[#81b64c] transition-colors font-mono"
               />
             </div>
-            {isSignUp && (
-              <span className="text-[10px] text-[#bababa] font-mono mt-1 block">
-                Minimum 6 simvol tələb olunur
-              </span>
-            )}
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             disabled={loading || googleLoading}
-            className="w-full mt-2 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#95c662] border-b-4 border-[#5d8734] active:border-b-0 active:translate-y-[3px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+            className="w-full mt-2 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider bg-[#81b64c] hover:bg-[#8fc458] border-b-4 border-[#5d8734] active:translate-y-[1px] text-white shadow-lg transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
           >
             {loading ? (
               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -339,20 +324,15 @@ export default function Auth() {
         </form>
 
         {/* Direct Olympiad Portal Link for School Students */}
-        <div className="mt-5 pt-4 border-t border-[#3d3a36]">
+        <div className="mt-5 pt-4 border-t border-white/[0.08]">
           <Link
             to="/olimpiada"
-            className="w-full py-2.5 px-4 rounded-xl bg-[#262421] hover:bg-[#1f1e1b] border border-[#3d3a36] hover:border-[#81b64c]/60 text-xs font-extrabold text-[#95c662] flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 px-4 rounded-xl bg-[#2a2825] hover:bg-[#33302c] border border-white/[0.08] hover:border-[#81b64c]/45 text-xs font-extrabold text-[#8fc458] flex items-center justify-center gap-2 transition-colors"
           >
             <span>🏆 Respublika Məktəblərarası Olimpiada</span>
             <span>→</span>
           </Link>
         </div>
-
-        {/* Footer Note */}
-        <p className="mt-4 text-center text-[11px] text-[#bababa] font-mono">
-          CodeClash ilə yarışaraq Python bacarıqlarınızı inkişaf etdirin.
-        </p>
       </div>
     </div>
   );
