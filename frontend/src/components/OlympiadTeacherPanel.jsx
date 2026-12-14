@@ -86,7 +86,7 @@ export default function OlympiadTeacherPanel() {
 
   // Teacher Workspace Views: 'exams' | 'questions' | 'results'
   const [workspaceView, setWorkspaceView] = useState('exams');
-  const [schemaMissingWarning, setSchemaMissingWarning] = useState(false);
+  const [teacherError, setTeacherError] = useState('');
 
   // Exams list + Create/Edit modal
   const [exams, setExams] = useState([]);
@@ -128,6 +128,7 @@ export default function OlympiadTeacherPanel() {
     const tok = overrideToken || teacherToken;
     if (!tok) return;
     setExamsLoading(true);
+    setTeacherError('');
     try {
       const res = await fetch(`${API_URL}/api/olympiad/teacher/exams`, {
         headers: { Authorization: `Bearer ${tok}` },
@@ -138,11 +139,14 @@ export default function OlympiadTeacherPanel() {
         setTeacher(null);
         return;
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         setExams(data.exams || []);
-        setSchemaMissingWarning(Boolean(data.schemaMissing));
+      } else {
+        setTeacherError(data?.error || `İmtahanlar yüklənmədi (HTTP ${res.status})`);
       }
+    } catch (err) {
+      setTeacherError(err?.message || 'Serverlə əlaqə yaradılmadı.');
     } finally {
       setExamsLoading(false);
     }
@@ -161,7 +165,6 @@ export default function OlympiadTeacherPanel() {
         if (cancelled) return;
         if (status === 200 && data?.success && data.teacher) {
           setTeacher(data.teacher);
-          setSchemaMissingWarning(Boolean(data.schemaMissing));
           fetchTeacherExams(teacherToken);
         } else if (status === 401) {
           localStorage.removeItem(STORAGE_TEACHER_TOKEN_KEY);
@@ -869,12 +872,10 @@ export default function OlympiadTeacherPanel() {
         </button>
       </div>
 
-      {schemaMissingWarning && (
-        <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-500/50 text-amber-200 text-xs font-semibold">
-          Qeyd: Supabase bazasında yeni cədvəllər (`olympiad_exams`, `olympiad_submissions`) hələ
-          yaradılmadığı üçün müvəqqəti yaddaş rejimi işləyir. Daimi saxlanma üçün{' '}
-          <code className="font-mono text-white">olympiad_schema.sql</code> faylını Supabase SQL
-          Editor-də icra edin.
+      {teacherError && (
+        <div className="p-4 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>{teacherError}</span>
         </div>
       )}
 

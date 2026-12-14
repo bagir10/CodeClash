@@ -103,6 +103,7 @@ export default function OlympiadStudentPanel() {
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
+  const [saveError, setSaveError] = useState('');
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isSubmittingExam, setIsSubmittingExam] = useState(false);
   const [examSummary, setExamSummary] = useState(null);
@@ -408,7 +409,25 @@ export default function OlympiadStudentPanel() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         exitFullscreenSafe();
-        setEntryError(data?.error || 'İmtahana daxil olmaq mümkün olmadı.');
+        const errMsg = [data?.error || `İmtahana daxil olmaq mümkün olmadı (HTTP ${res.status})`, data?.details || '']
+          .filter(Boolean)
+          .join(' ');
+        setEntryError(errMsg);
+        return;
+      }
+
+      if (data.alreadyFinished && data.submission) {
+        exitFullscreenSafe();
+        localStorage.removeItem(STORAGE_ACTIVE_EXAM_KEY);
+        setSelectedExamForEntry(null);
+        setAccessCodeInput('');
+        setExamSummary({
+          submission: data.submission,
+          review: data.review || null,
+          exam: data.exam || selectedExamForEntry,
+        });
+        setExamPhase('summary');
+        fetchActiveExams();
         return;
       }
 
@@ -422,14 +441,15 @@ export default function OlympiadStudentPanel() {
       setCurrentQIndex(0);
       setRemainingSeconds(data.remaining_seconds || 0);
       setSaveStatus('saved');
+      setSaveError('');
       setWarningModal(null);
       setFullscreenBlocked(false);
       isTerminatingRef.current = false;
       autoSubmittedRef.current = false;
       setExamPhase('active');
-    } catch {
+    } catch (err) {
       exitFullscreenSafe();
-      setEntryError('Şəbəkə xətası: serverlə əlaqə yaradılmadı.');
+      setEntryError(err?.message ? `Şəbəkə xətası: ${err.message}` : 'Şəbəkə xətası: serverlə əlaqə yaradılmadı.');
     } finally {
       setEntryLoading(false);
     }
@@ -440,6 +460,7 @@ export default function OlympiadStudentPanel() {
     async (nextAnswers) => {
       if (!studentToken || !activeExam?.id || examPhase !== 'active') return;
       setSaveStatus('saving');
+      setSaveError('');
       try {
         const res = await fetch(`${API_URL}/api/olympiad/exams/${activeExam.id}/save-progress`, {
           method: 'POST',
@@ -449,7 +470,7 @@ export default function OlympiadStudentPanel() {
           },
           body: JSON.stringify({ answers: nextAnswers }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (data?.expired && data.submission) {
           localStorage.removeItem(STORAGE_ACTIVE_EXAM_KEY);
           exitFullscreenSafe();
@@ -464,11 +485,14 @@ export default function OlympiadStudentPanel() {
         }
         if (res.ok && data.success) {
           setSaveStatus('saved');
+          setSaveError('');
         } else {
           setSaveStatus('error');
+          setSaveError(data?.error || `Yadda saxlama xətası (HTTP ${res.status})`);
         }
-      } catch {
+      } catch (err) {
         setSaveStatus('error');
+        setSaveError(err?.message || 'Şəbəkə xətası: cavab saxlanılmadı.');
       }
     },
     [studentToken, activeExam, examPhase, exitFullscreenSafe, fetchActiveExams]
@@ -1429,7 +1453,7 @@ export default function OlympiadStudentPanel() {
                 {saveStatus === 'saving'
                   ? 'Yadda saxlanır...'
                   : saveStatus === 'error'
-                  ? 'Yenidən yoxlanılır'
+                  ? saveError || 'Yadda saxlanılmadı'
                   : '✓ Yadda saxlanıldı'}
               </span>
 
