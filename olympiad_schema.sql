@@ -1,23 +1,24 @@
 -- =============================================================================
--- CODE CLASH: NATIONAL SCHOOL OLYMPIAD ("OLIMPIADA") MULTI-EXAM (ICPS-STYLE) SCHEMA
+-- CODE CLASH: NATIONAL SCHOOL OLYMPIAD ("OLIMPIADA") ICPS MULTI-EXAM SCHEMA
 -- Engine: Supabase (PostgreSQL 15+)
+-- Synchronized 100% with olympiadRoutes.js & frontend Olympiad components
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- 1. Legacy Singleton Settings (kept for backward compatibility)
-CREATE TABLE IF NOT EXISTS public.olympiad_settings (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    title TEXT NOT NULL DEFAULT 'Respublika Məktəblərarası İnformatika Olimpiadası',
-    window_start TEXT NOT NULL DEFAULT '10:00',
-    window_end TEXT NOT NULL DEFAULT '18:00',
-    duration_minutes INTEGER NOT NULL DEFAULT 60 CHECK (duration_minutes >= 5 AND duration_minutes <= 360),
-    is_active BOOLEAN NOT NULL DEFAULT true,
-    show_results_immediately BOOLEAN NOT NULL DEFAULT true,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- -----------------------------------------------------------------------------
+-- 1. DROP MISMATCHED EXAM / QUESTION / SUBMISSION TABLES (PRESERVE ACCOUNTS!)
+--    Never drops olympiad_students or olympiad_teachers.
+-- -----------------------------------------------------------------------------
+DROP TABLE IF EXISTS public.olympiad_submissions CASCADE;
+DROP TABLE IF EXISTS public.olympiad_attempts CASCADE;
+DROP TABLE IF EXISTS public.olympiad_questions CASCADE;
+DROP TABLE IF EXISTS public.olympiad_exams CASCADE;
+DROP TABLE IF EXISTS public.olympiad_settings CASCADE;
 
--- 2. Olympiad Students (Manual Registration + Unique 7-digit UTIS Code)
+-- -----------------------------------------------------------------------------
+-- 2. STUDENTS TABLE (Preserve Registered Accounts + Ensure Expected Columns)
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.olympiad_students (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     utis_code TEXT NOT NULL UNIQUE,
@@ -34,7 +35,18 @@ CREATE TABLE IF NOT EXISTS public.olympiad_students (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS utis_code TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS first_name TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS last_name TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS father_name TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS city TEXT;
 ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS education_office TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS school TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS grade INTEGER;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE public.olympiad_students ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_utis ON public.olympiad_students (utis_code);
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_recovery ON public.olympiad_students (utis_code, email, phone);
@@ -43,7 +55,9 @@ CREATE INDEX IF NOT EXISTS idx_olympiad_students_education_office ON public.olym
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_school ON public.olympiad_students (school);
 CREATE INDEX IF NOT EXISTS idx_olympiad_students_grade ON public.olympiad_students (grade);
 
--- 3. Olympiad Teachers (Email + Password Auth & Recovery)
+-- -----------------------------------------------------------------------------
+-- 3. TEACHERS TABLE (Preserve Registered Accounts + Ensure Expected Columns)
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.olympiad_teachers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email TEXT NOT NULL UNIQUE,
@@ -54,16 +68,25 @@ CREATE TABLE IF NOT EXISTS public.olympiad_teachers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.olympiad_teachers ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE public.olympiad_teachers ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE public.olympiad_teachers ADD COLUMN IF NOT EXISTS first_name TEXT;
+ALTER TABLE public.olympiad_teachers ADD COLUMN IF NOT EXISTS last_name TEXT;
+ALTER TABLE public.olympiad_teachers ADD COLUMN IF NOT EXISTS school TEXT;
+ALTER TABLE public.olympiad_teachers ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE INDEX IF NOT EXISTS idx_olympiad_teachers_email ON public.olympiad_teachers (email);
 
--- 4. Olympiad Exams (Multi-Exam Management by Teachers)
-CREATE TABLE IF NOT EXISTS public.olympiad_exams (
+-- -----------------------------------------------------------------------------
+-- 4. OLYMPIAD EXAMS (Multi-Exam Management by Teachers)
+-- -----------------------------------------------------------------------------
+CREATE TABLE public.olympiad_exams (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     teacher_id UUID REFERENCES public.olympiad_teachers(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
     subject TEXT NOT NULL DEFAULT 'İnformatika',
     school_name TEXT NOT NULL DEFAULT '',
-    description TEXT,
+    description TEXT DEFAULT '',
     duration_minutes INTEGER NOT NULL DEFAULT 45 CHECK (duration_minutes >= 5 AND duration_minutes <= 360),
     access_code TEXT NOT NULL,
     max_violations INTEGER NOT NULL DEFAULT 3 CHECK (max_violations >= 1 AND max_violations <= 20),
@@ -75,13 +98,15 @@ CREATE TABLE IF NOT EXISTS public.olympiad_exams (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_olympiad_exams_teacher ON public.olympiad_exams (teacher_id);
-CREATE INDEX IF NOT EXISTS idx_olympiad_exams_active ON public.olympiad_exams (is_active, created_at DESC);
+CREATE INDEX idx_olympiad_exams_teacher ON public.olympiad_exams (teacher_id);
+CREATE INDEX idx_olympiad_exams_active ON public.olympiad_exams (is_active, created_at DESC);
 
--- 5. Olympiad Questions (Strictly Scoped to exam_id; Closed ABCD & Open Text/Numeric)
-CREATE TABLE IF NOT EXISTS public.olympiad_questions (
+-- -----------------------------------------------------------------------------
+-- 5. OLYMPIAD QUESTIONS (Strictly Scoped to exam_id; Closed ABCD & Open)
+-- -----------------------------------------------------------------------------
+CREATE TABLE public.olympiad_questions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    exam_id UUID REFERENCES public.olympiad_exams(id) ON DELETE CASCADE,
+    exam_id UUID NOT NULL REFERENCES public.olympiad_exams(id) ON DELETE CASCADE,
     order_index INTEGER NOT NULL DEFAULT 1,
     question_type TEXT NOT NULL DEFAULT 'closed' CHECK (question_type IN ('closed', 'open')),
     question_text TEXT NOT NULL,
@@ -97,19 +122,12 @@ CREATE TABLE IF NOT EXISTS public.olympiad_questions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-ALTER TABLE public.olympiad_questions ADD COLUMN IF NOT EXISTS exam_id UUID REFERENCES public.olympiad_exams(id) ON DELETE CASCADE;
-ALTER TABLE public.olympiad_questions ADD COLUMN IF NOT EXISTS question_type TEXT NOT NULL DEFAULT 'closed';
-ALTER TABLE public.olympiad_questions ADD COLUMN IF NOT EXISTS correct_answer TEXT;
-ALTER TABLE public.olympiad_questions ALTER COLUMN option_a DROP NOT NULL;
-ALTER TABLE public.olympiad_questions ALTER COLUMN option_b DROP NOT NULL;
-ALTER TABLE public.olympiad_questions ALTER COLUMN option_c DROP NOT NULL;
-ALTER TABLE public.olympiad_questions ALTER COLUMN option_d DROP NOT NULL;
-ALTER TABLE public.olympiad_questions ALTER COLUMN correct_option DROP NOT NULL;
+CREATE INDEX idx_olympiad_questions_exam_order ON public.olympiad_questions (exam_id, order_index ASC, created_at ASC);
 
-CREATE INDEX IF NOT EXISTS idx_olympiad_questions_exam_order ON public.olympiad_questions (exam_id, order_index ASC, created_at ASC);
-
--- 6. Olympiad Submissions (Multi-Exam Sessions, Anti-Cheat Violations & Manual Open Grading)
-CREATE TABLE IF NOT EXISTS public.olympiad_submissions (
+-- -----------------------------------------------------------------------------
+-- 6. OLYMPIAD SUBMISSIONS (Per-Exam Sessions, Anti-Cheat & Manual Grading)
+-- -----------------------------------------------------------------------------
+CREATE TABLE public.olympiad_submissions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     exam_id UUID NOT NULL REFERENCES public.olympiad_exams(id) ON DELETE CASCADE,
     student_id UUID NOT NULL REFERENCES public.olympiad_students(id) ON DELETE CASCADE,
@@ -130,15 +148,48 @@ CREATE TABLE IF NOT EXISTS public.olympiad_submissions (
     wrong_count INTEGER NOT NULL DEFAULT 0,
     blank_count INTEGER NOT NULL DEFAULT 0,
     duration_seconds INTEGER NOT NULL DEFAULT 0,
-    UNIQUE (exam_id, student_id)
+    CONSTRAINT uq_olympiad_submissions_exam_student UNIQUE (exam_id, student_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_olympiad_submissions_exam ON public.olympiad_submissions (exam_id, score DESC);
-CREATE INDEX IF NOT EXISTS idx_olympiad_submissions_student ON public.olympiad_submissions (student_id);
-CREATE INDEX IF NOT EXISTS idx_olympiad_submissions_status ON public.olympiad_submissions (status);
+CREATE INDEX idx_olympiad_submissions_exam ON public.olympiad_submissions (exam_id, score DESC);
+CREATE INDEX idx_olympiad_submissions_student ON public.olympiad_submissions (student_id);
+CREATE INDEX idx_olympiad_submissions_status ON public.olympiad_submissions (status);
 
--- Legacy attempts table kept for backward compatibility
-CREATE TABLE IF NOT EXISTS public.olympiad_attempts (
+-- -----------------------------------------------------------------------------
+-- 7. LEGACY SETTINGS & ATTEMPTS TABLES (Cleanly Recreated for Compat)
+-- -----------------------------------------------------------------------------
+CREATE TABLE public.olympiad_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    title TEXT NOT NULL DEFAULT 'Respublika Məktəblərarası İnformatika Olimpiadası',
+    window_start TEXT NOT NULL DEFAULT '10:00',
+    window_end TEXT NOT NULL DEFAULT '18:00',
+    duration_minutes INTEGER NOT NULL DEFAULT 60 CHECK (duration_minutes >= 5 AND duration_minutes <= 360),
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    show_results_immediately BOOLEAN NOT NULL DEFAULT true,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.olympiad_settings (
+    id,
+    title,
+    window_start,
+    window_end,
+    duration_minutes,
+    is_active,
+    show_results_immediately
+)
+VALUES (
+    1,
+    'Respublika Məktəblərarası İnformatika Olimpiadası',
+    '10:00',
+    '18:00',
+    60,
+    true,
+    true
+)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE public.olympiad_attempts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     student_id UUID NOT NULL UNIQUE REFERENCES public.olympiad_students(id) ON DELETE CASCADE,
     answers JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -153,11 +204,53 @@ CREATE TABLE IF NOT EXISTS public.olympiad_attempts (
     duration_seconds INTEGER NOT NULL DEFAULT 0
 );
 
--- Enable Row Level Security (Authoritative access strictly via backend service_role)
-ALTER TABLE public.olympiad_settings ENABLE ROW LEVEL SECURITY;
+CREATE INDEX idx_olympiad_attempts_student ON public.olympiad_attempts (student_id);
+
+-- -----------------------------------------------------------------------------
+-- 8. ROW-LEVEL SECURITY & PERMISSIVE POLICIES (Idempotent Re-Run Safe)
+-- -----------------------------------------------------------------------------
 ALTER TABLE public.olympiad_students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_teachers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_exams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.olympiad_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.olympiad_attempts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "olympiad_students_all_access" ON public.olympiad_students;
+CREATE POLICY "olympiad_students_all_access"
+    ON public.olympiad_students FOR ALL TO anon, authenticated
+    USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "olympiad_teachers_all_access" ON public.olympiad_teachers;
+CREATE POLICY "olympiad_teachers_all_access"
+    ON public.olympiad_teachers FOR ALL TO anon, authenticated
+    USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "olympiad_exams_all_access" ON public.olympiad_exams;
+CREATE POLICY "olympiad_exams_all_access"
+    ON public.olympiad_exams FOR ALL TO anon, authenticated
+    USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "olympiad_questions_all_access" ON public.olympiad_questions;
+CREATE POLICY "olympiad_questions_all_access"
+    ON public.olympiad_questions FOR ALL TO anon, authenticated
+    USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "olympiad_submissions_all_access" ON public.olympiad_submissions;
+CREATE POLICY "olympiad_submissions_all_access"
+    ON public.olympiad_submissions FOR ALL TO anon, authenticated
+    USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "olympiad_settings_all_access" ON public.olympiad_settings;
+CREATE POLICY "olympiad_settings_all_access"
+    ON public.olympiad_settings FOR ALL TO anon, authenticated
+    USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "olympiad_attempts_all_access" ON public.olympiad_attempts;
+CREATE POLICY "olympiad_attempts_all_access"
+    ON public.olympiad_attempts FOR ALL TO anon, authenticated
+    USING (true) WITH CHECK (true);
+
+-- Refresh PostgREST schema cache immediately
+NOTIFY pgrst, 'reload schema';

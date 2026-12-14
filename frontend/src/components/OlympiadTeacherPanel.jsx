@@ -313,6 +313,7 @@ export default function OlympiadTeacherPanel() {
   };
 
   const handleToggleExamActive = async (exam) => {
+    setTeacherError('');
     try {
       const res = await fetch(`${API_URL}/api/olympiad/teacher/exams/${exam.id}`, {
         method: 'PUT',
@@ -322,25 +323,32 @@ export default function OlympiadTeacherPanel() {
         },
         body: JSON.stringify({ is_active: !exam.is_active }),
       });
-      if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await fetchTeacherExams();
+      } else {
+        setTeacherError(data?.error || `Status dəyişdirilmədi (HTTP ${res.status})`);
       }
-    } catch {
-      // Ignore
+    } catch (err) {
+      setTeacherError(err?.message || 'Şəbəkə xətası baş verdi.');
     }
   };
 
   const handleDeleteExam = async (examId) => {
+    setTeacherError('');
     try {
       const res = await fetch(`${API_URL}/api/olympiad/teacher/exams/${examId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${teacherToken}` },
       });
-      if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await fetchTeacherExams();
+      } else {
+        setTeacherError(data?.error || `İmtahan silinmədi (HTTP ${res.status})`);
       }
-    } catch {
-      // Ignore
+    } catch (err) {
+      setTeacherError(err?.message || 'Şəbəkə xətası baş verdi.');
     }
   };
 
@@ -357,16 +365,21 @@ export default function OlympiadTeacherPanel() {
       setWorkspaceView('questions');
       setQuestionsLoading(true);
       setQuestionError('');
+      setTeacherError('');
       try {
         const res = await fetch(`${API_URL}/api/olympiad/teacher/exams/${exam.id}/questions`, {
           headers: { Authorization: `Bearer ${teacherToken}` },
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
           const list = data.questions || [];
           setExamQuestions(list);
           setQuestionDraft(createEmptyQuestionDraft(list.length + 1, exam.subject || 'Ümumi'));
+        } else {
+          setQuestionError(data?.error || `Suallar yüklənmədi (HTTP ${res.status})`);
         }
+      } catch (err) {
+        setQuestionError(err?.message || 'Şəbəkə xətası baş verdi.');
       } finally {
         setQuestionsLoading(false);
       }
@@ -408,6 +421,7 @@ export default function OlympiadTeacherPanel() {
 
   const handleDeleteQuestion = async (qId) => {
     if (!selectedExam) return;
+    setQuestionError('');
     try {
       const res = await fetch(
         `${API_URL}/api/olympiad/teacher/exams/${selectedExam.id}/questions/${qId}`,
@@ -416,12 +430,15 @@ export default function OlympiadTeacherPanel() {
           headers: { Authorization: `Bearer ${teacherToken}` },
         }
       );
-      if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         await openQuestionsForExam(selectedExam);
         fetchTeacherExams();
+      } else {
+        setQuestionError(data?.error || `Sual silinmədi (HTTP ${res.status})`);
       }
-    } catch {
-      // Ignore
+    } catch (err) {
+      setQuestionError(err?.message || 'Şəbəkə xətası baş verdi.');
     }
   };
 
@@ -431,6 +448,7 @@ export default function OlympiadTeacherPanel() {
       setSelectedExam(exam);
       setWorkspaceView('results');
       setResultsLoading(true);
+      setTeacherError('');
       setFilterCity('');
       setFilterEducationOffice('');
       setFilterSchool('');
@@ -441,10 +459,14 @@ export default function OlympiadTeacherPanel() {
         const res = await fetch(`${API_URL}/api/olympiad/teacher/exams/${exam.id}/results`, {
           headers: { Authorization: `Bearer ${teacherToken}` },
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
           setResultsData(data);
+        } else {
+          setTeacherError(data?.error || `Nəticələr yüklənmədi (HTTP ${res.status})`);
         }
+      } catch (err) {
+        setTeacherError(err?.message || 'Şəbəkə xətası baş verdi.');
       } finally {
         setResultsLoading(false);
       }
@@ -490,7 +512,7 @@ export default function OlympiadTeacherPanel() {
           body: JSON.stringify({ open_scores: numericOpenScores }),
         }
       );
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         setGradingMsg('✓ Qiymətləndirmə yadda saxlanıldı və ümumi bal yeniləndi');
         await openResultsForExam(selectedExam);
@@ -507,7 +529,11 @@ export default function OlympiadTeacherPanel() {
               }
             : null
         );
+      } else {
+        setGradingMsg(`✕ Xəta: ${data?.error || `HTTP ${res.status}`}`);
       }
+    } catch (err) {
+      setGradingMsg(`✕ Şəbəkə xətası: ${err?.message || 'Qiymət saxlanılmadı'}`);
     } finally {
       setGradingSaving(false);
     }

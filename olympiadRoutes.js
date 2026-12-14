@@ -23,79 +23,6 @@ const DEFAULT_SETTINGS = {
   updated_at: new Date().toISOString(),
 };
 
-const INITIAL_SAMPLE_QUESTIONS = [
-  {
-    order_index: 1,
-    topic: 'Python Əsasları',
-    question_type: 'closed',
-    question_text: 'Aşağıdakı Python kodunun ekrana çap edəcəyi nəticə nə olacaq?',
-    code_snippet: 'nums = [2, 4, 6, 8]\nprint(nums[1:3])',
-    option_a: '[2, 4]',
-    option_b: '[4, 6]',
-    option_c: '[4, 6, 8]',
-    option_d: '[2, 4, 6]',
-    correct_option: 'B',
-    correct_answer: null,
-    points: 10,
-  },
-  {
-    order_index: 2,
-    topic: 'Dövrlər',
-    question_type: 'closed',
-    question_text: 'Bu kod icra olunduqda `total` dəyişəninin son qiyməti neçə olacaq?',
-    code_snippet: 'total = 0\nfor i in range(1, 6):\n    if i % 2 == 1:\n        total += i\nprint(total)',
-    option_a: '6',
-    option_b: '9',
-    option_c: '10',
-    option_d: '15',
-    correct_option: 'B',
-    correct_answer: null,
-    points: 10,
-  },
-  {
-    order_index: 3,
-    topic: 'Sətirlər',
-    question_type: 'closed',
-    question_text: 'Python-da aşağıdakı ifadənin nəticəsi hansıdır?',
-    code_snippet: 's = "Olimpiada"\nprint(s[::-1][:3])',
-    option_a: 'ada',
-    option_b: 'Oli',
-    option_c: 'iad',
-    option_d: 'daO',
-    correct_option: 'A',
-    correct_answer: null,
-    points: 10,
-  },
-  {
-    order_index: 4,
-    topic: 'Say Sistemləri',
-    question_type: 'closed',
-    question_text: 'Onluq say sistemindəki 45 ədədinin ikilik (binary) yazılışı hansıdır?',
-    code_snippet: null,
-    option_a: '101101',
-    option_b: '101110',
-    option_c: '110101',
-    option_d: '101011',
-    correct_option: 'A',
-    correct_answer: null,
-    points: 10,
-  },
-  {
-    order_index: 5,
-    topic: 'Alqoritm Mürəkkəbliyi',
-    question_type: 'closed',
-    question_text: 'Sıralanmış N elementli massivdə İkili Axtarış (Binary Search) alqoritminin ən pis hal zaman mürəkkəbliyi nədir?',
-    code_snippet: null,
-    option_a: 'O(1)',
-    option_b: 'O(N)',
-    option_c: 'O(log N)',
-    option_d: 'O(N log N)',
-    correct_option: 'C',
-    correct_answer: null,
-    points: 10,
-  },
-];
-
 // =============================================================================
 // CRYPTO & HELPERS (scryptSync + HMAC-SHA256 Token)
 // =============================================================================
@@ -583,50 +510,19 @@ function formatDbError(error, fallbackMsg) {
   return parts.filter(Boolean).join(' ');
 }
 
-function isMissingRelationError(error) {
-  if (!error) return false;
-  const msg = String(error.message || '').toLowerCase();
-  const code = String(error.code || '').toUpperCase();
-  return (
-    code === '42P01' ||
-    code === 'PGRST205' ||
-    msg.includes('does not exist') ||
-    msg.includes('could not find the table')
-  );
-}
-
 // =============================================================================
-// STORAGE LAYER + ROUTES
+// STORAGE LAYER + ROUTES (100% Authoritative Supabase PostgreSQL)
 // =============================================================================
 
 export function registerOlympiadRoutes(app, supabaseAdmin) {
   let settingsCache = { data: null, expiresAt: 0 };
   let questionsCache = { data: null, expiresAt: 0 };
-  let initialSeedChecked = false;
-  let schemaMissing = false;
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     console.warn(
       '[OLYMPIAD] SUPABASE_SERVICE_ROLE_KEY is not set — queries fall back to anon key and may fail RLS checks.'
     );
   }
-
-  const memoryStore = {
-    settings: { ...DEFAULT_SETTINGS },
-    studentsById: new Map(),
-    studentsByUtis: new Map(),
-    teachersById: new Map(),
-    teachersByEmail: new Map(),
-    examsById: new Map(),
-    questions: INITIAL_SAMPLE_QUESTIONS.map((q) => ({
-      ...q,
-      exam_id: null,
-      id: crypto.randomUUID(),
-      created_at: new Date().toISOString(),
-    })),
-    attemptsByStudentId: new Map(),
-    submissionsByKey: new Map(), // `${examId}:${studentId}` -> submission
-  };
 
   function invalidateSettingsCache() {
     settingsCache = { data: null, expiresAt: 0 };
@@ -666,40 +562,28 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
     if (!forceFresh && settingsCache.data && now < settingsCache.expiresAt) {
       return settingsCache.data;
     }
-    if (schemaMissing) return memoryStore.settings;
 
-    try {
-      const { data, error } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
+      .from('olympiad_settings')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      const { data: inserted, error: insErr } = await supabaseAdmin
         .from('olympiad_settings')
-        .select('*')
-        .eq('id', 1)
-        .maybeSingle();
-
-      if (error) {
-        if (isMissingRelationError(error)) {
-          schemaMissing = true;
-          return memoryStore.settings;
-        }
-        throw error;
-      }
-
-      if (!data) {
-        const { data: inserted, error: insErr } = await supabaseAdmin
-          .from('olympiad_settings')
-          .upsert({ ...DEFAULT_SETTINGS, updated_at: new Date().toISOString() })
-          .select()
-          .single();
-        const resolved = !insErr && inserted ? inserted : { ...DEFAULT_SETTINGS };
-        settingsCache = { data: resolved, expiresAt: now + CACHE_TTL_SETTINGS_MS };
-        return resolved;
-      }
-
-      settingsCache = { data, expiresAt: now + CACHE_TTL_SETTINGS_MS };
-      return data;
-    } catch (err) {
-      console.error('[OLYMPIAD] Error fetching settings:', err.message);
-      return settingsCache.data || memoryStore.settings;
+        .upsert({ ...DEFAULT_SETTINGS, updated_at: new Date().toISOString() })
+        .select()
+        .single();
+      if (insErr) throw insErr;
+      settingsCache = { data: inserted, expiresAt: now + CACHE_TTL_SETTINGS_MS };
+      return inserted;
     }
+
+    settingsCache = { data, expiresAt: now + CACHE_TTL_SETTINGS_MS };
+    return data;
   }
 
   async function getQuestions(forceFresh = false) {
@@ -707,124 +591,61 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
     if (!forceFresh && questionsCache.data && now < questionsCache.expiresAt) {
       return questionsCache.data;
     }
-    if (schemaMissing) {
-      return [...memoryStore.questions].sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
-    }
 
-    try {
-      const { data, error } = await supabaseAdmin
-        .from('olympiad_questions')
-        .select('*')
-        .order('order_index', { ascending: true })
-        .order('created_at', { ascending: true });
+    const { data, error } = await supabaseAdmin
+      .from('olympiad_questions')
+      .select('*')
+      .order('order_index', { ascending: true })
+      .order('created_at', { ascending: true });
 
-      if (error) {
-        if (isMissingRelationError(error)) {
-          schemaMissing = true;
-          return [...memoryStore.questions];
-        }
-        throw error;
-      }
+    if (error) throw error;
 
-      let rows = Array.isArray(data) ? data : [];
-      if (rows.length === 0 && !initialSeedChecked) {
-        initialSeedChecked = true;
-        const { data: seeded, error: seedErr } = await supabaseAdmin
-          .from('olympiad_questions')
-          .insert(INITIAL_SAMPLE_QUESTIONS)
-          .select();
-        if (!seedErr && Array.isArray(seeded)) {
-          rows = seeded.sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
-        }
-      } else {
-        initialSeedChecked = true;
-      }
-
-      questionsCache = { data: rows, expiresAt: now + CACHE_TTL_QUESTIONS_MS };
-      return rows;
-    } catch (err) {
-      console.error('[OLYMPIAD] Error fetching questions:', err.message);
-      return questionsCache.data || memoryStore.questions;
-    }
+    const rows = Array.isArray(data) ? data : [];
+    questionsCache = { data: rows, expiresAt: now + CACHE_TTL_QUESTIONS_MS };
+    return rows;
   }
 
   async function findStudentByUtis(utisCode) {
-    if (schemaMissing) {
-      return memoryStore.studentsByUtis.get(utisCode) || null;
-    }
     const { data, error } = await supabaseAdmin
       .from('olympiad_students')
       .select('*')
       .eq('utis_code', utisCode)
       .maybeSingle();
 
-    if (error) {
-      if (isMissingRelationError(error)) {
-        schemaMissing = true;
-        return memoryStore.studentsByUtis.get(utisCode) || null;
-      }
-      throw error;
-    }
+    if (error) throw error;
     return data || null;
   }
 
   async function findStudentById(studentId) {
-    if (schemaMissing) {
-      return memoryStore.studentsById.get(studentId) || null;
-    }
     const { data, error } = await supabaseAdmin
       .from('olympiad_students')
       .select('*')
       .eq('id', studentId)
       .maybeSingle();
 
-    if (error) {
-      if (isMissingRelationError(error)) {
-        schemaMissing = true;
-        return memoryStore.studentsById.get(studentId) || null;
-      }
-      throw error;
-    }
+    if (error) throw error;
     return data || null;
   }
 
   async function findTeacherByEmail(email) {
-    if (schemaMissing) {
-      return memoryStore.teachersByEmail.get(email) || null;
-    }
     const { data, error } = await supabaseAdmin
       .from('olympiad_teachers')
       .select('*')
       .eq('email', email)
       .maybeSingle();
 
-    if (error) {
-      if (isMissingRelationError(error)) {
-        schemaMissing = true;
-        return memoryStore.teachersByEmail.get(email) || null;
-      }
-      throw error;
-    }
+    if (error) throw error;
     return data || null;
   }
 
   async function findTeacherById(teacherId) {
-    if (schemaMissing) {
-      return memoryStore.teachersById.get(teacherId) || null;
-    }
     const { data, error } = await supabaseAdmin
       .from('olympiad_teachers')
       .select('*')
       .eq('id', teacherId)
       .maybeSingle();
 
-    if (error) {
-      if (isMissingRelationError(error)) {
-        schemaMissing = true;
-        return memoryStore.teachersById.get(teacherId) || null;
-      }
-      throw error;
-    }
+    if (error) throw error;
     return data || null;
   }
 
@@ -1005,22 +826,13 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
 
   // Legacy attempt helpers
   async function getAttemptByStudentId(studentId) {
-    if (schemaMissing) {
-      return memoryStore.attemptsByStudentId.get(studentId) || null;
-    }
     const { data, error } = await supabaseAdmin
       .from('olympiad_attempts')
       .select('*')
       .eq('student_id', studentId)
       .maybeSingle();
 
-    if (error) {
-      if (isMissingRelationError(error)) {
-        schemaMissing = true;
-        return memoryStore.attemptsByStudentId.get(studentId) || null;
-      }
-      throw error;
-    }
+    if (error) throw error;
     return data || null;
   }
 
@@ -1048,7 +860,10 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       next();
     } catch (err) {
       console.error('[OLYMPIAD AUTH ERROR]', err);
-      return res.status(500).json({ success: false, error: 'Autentifikasiya xətası baş verdi.' });
+      return res.status(500).json({
+        success: false,
+        error: formatDbError(err, 'Autentifikasiya xətası baş verdi.'),
+      });
     }
   }
 
@@ -1071,7 +886,6 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       const windowInfo = evaluateExamWindow(settings);
       return res.status(200).json({
         success: true,
-        schemaMissing: schemaMissing || multiExamSchemaMissing,
         settings: {
           title: settings.title,
           window_start: settings.window_start,
@@ -1085,7 +899,10 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       });
     } catch (err) {
       console.error('[OLYMPIAD STATUS ERROR]', err);
-      return res.status(500).json({ success: false, error: 'Olimpiada statusu yüklənmədi.' });
+      return res.status(500).json({
+        success: false,
+        error: formatDbError(err, 'Olimpiada statusu yüklənmədi.'),
+      });
     }
   });
 
@@ -1176,69 +993,38 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       }
 
       const passwordHash = hashPassword(cleanPass);
-      const studentRecord = {
-        id: crypto.randomUUID(),
-        utis_code: cleanUtis,
-        password_hash: passwordHash,
-        first_name: cleanFirst,
-        last_name: cleanLast,
-        father_name: cleanFather,
-        city: cleanCity,
-        education_office: cleanEducationOffice,
-        school: cleanSchool,
-        grade: cleanGrade,
-        phone: cleanPhone,
-        email: cleanEmail,
-        created_at: new Date().toISOString(),
-      };
+      const { data: savedStudent, error } = await supabaseAdmin
+        .from('olympiad_students')
+        .insert({
+          utis_code: cleanUtis,
+          password_hash: passwordHash,
+          first_name: cleanFirst,
+          last_name: cleanLast,
+          father_name: cleanFather,
+          city: cleanCity,
+          education_office: cleanEducationOffice,
+          school: cleanSchool,
+          grade: cleanGrade,
+          phone: cleanPhone,
+          email: cleanEmail,
+        })
+        .select()
+        .single();
 
-      let savedStudent = studentRecord;
-
-      if (schemaMissing) {
-        memoryStore.studentsById.set(studentRecord.id, studentRecord);
-        memoryStore.studentsByUtis.set(cleanUtis, studentRecord);
-      } else {
-        const { data, error } = await supabaseAdmin
-          .from('olympiad_students')
-          .insert({
-            utis_code: cleanUtis,
-            password_hash: passwordHash,
-            first_name: cleanFirst,
-            last_name: cleanLast,
-            father_name: cleanFather,
-            city: cleanCity,
-            education_office: cleanEducationOffice,
-            school: cleanSchool,
-            grade: cleanGrade,
-            phone: cleanPhone,
-            email: cleanEmail,
-          })
-          .select()
-          .single();
-
-        if (error) {
-          console.error('[OLYMPIAD REGISTER DB ERROR]', error);
-          if (error.code === '23505') {
-            return res.status(409).json({
-              success: false,
-              error: 'Bu UTİS kodu artıq qeydiyyatdan keçib. Zəhmət olmasa daxil olun.',
-              code: error.code,
-            });
-          }
-          if (isMissingRelationError(error)) {
-            schemaMissing = true;
-            memoryStore.studentsById.set(studentRecord.id, studentRecord);
-            memoryStore.studentsByUtis.set(cleanUtis, studentRecord);
-          } else {
-            return res.status(500).json({
-              success: false,
-              error: error.message || 'Verilənlər bazasına yazarkən xəta baş verdi.',
-              code: error.code || null,
-            });
-          }
-        } else {
-          savedStudent = data;
+      if (error) {
+        console.error('[OLYMPIAD REGISTER DB ERROR]', error);
+        if (error.code === '23505') {
+          return res.status(409).json({
+            success: false,
+            error: 'Bu UTİS kodu artıq qeydiyyatdan keçib. Zəhmət olmasa daxil olun.',
+            code: error.code,
+          });
         }
+        return res.status(error.status || 500).json({
+          success: false,
+          error: formatDbError(error, 'Verilənlər bazasına yazarkən xəta baş verdi.'),
+          code: error.code || null,
+        });
       }
 
       const token = signStudentToken(savedStudent);
@@ -1251,7 +1037,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       console.error('[OLYMPIAD REGISTER ERROR]', err);
       return res.status(500).json({
         success: false,
-        error: err?.message || 'Qeydiyyat zamanı server xətası baş verdi.',
+        error: formatDbError(err, 'Qeydiyyat zamanı server xətası baş verdi.'),
       });
     }
   });
@@ -1327,19 +1113,13 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
 
       const newHash = hashPassword(newPass);
 
-      if (schemaMissing) {
-        student.password_hash = newHash;
-        memoryStore.studentsById.set(student.id, student);
-        memoryStore.studentsByUtis.set(student.utis_code, student);
-      } else {
-        const { error } = await supabaseAdmin
-          .from('olympiad_students')
-          .update({ password_hash: newHash })
-          .eq('id', student.id);
+      const { error } = await supabaseAdmin
+        .from('olympiad_students')
+        .update({ password_hash: newHash })
+        .eq('id', student.id);
 
-        if (error) {
-          throw error;
-        }
+      if (error) {
+        throw error;
       }
 
       return res.status(200).json({
@@ -1902,56 +1682,31 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       }
 
       const passwordHash = hashPassword(cleanPass);
-      const teacherRecord = {
-        id: crypto.randomUUID(),
-        email: cleanEmail,
-        password_hash: passwordHash,
-        first_name: cleanFirst,
-        last_name: cleanLast,
-        school: cleanSchool,
-        created_at: new Date().toISOString(),
-      };
+      const { data: savedTeacher, error } = await supabaseAdmin
+        .from('olympiad_teachers')
+        .insert({
+          email: cleanEmail,
+          password_hash: passwordHash,
+          first_name: cleanFirst,
+          last_name: cleanLast,
+          school: cleanSchool,
+        })
+        .select()
+        .single();
 
-      let savedTeacher = teacherRecord;
-
-      if (schemaMissing) {
-        memoryStore.teachersById.set(teacherRecord.id, teacherRecord);
-        memoryStore.teachersByEmail.set(cleanEmail, teacherRecord);
-      } else {
-        const { data, error } = await supabaseAdmin
-          .from('olympiad_teachers')
-          .insert({
-            email: cleanEmail,
-            password_hash: passwordHash,
-            first_name: cleanFirst,
-            last_name: cleanLast,
-            school: cleanSchool,
-          })
-          .select()
-          .single();
-
-        if (error) {
-          console.error('[OLYMPIAD TEACHER REGISTER DB ERROR]', error);
-          if (error.code === '23505') {
-            return res.status(409).json({
-              success: false,
-              error: 'Bu email artıq qeydiyyatdan keçib',
-              code: error.code,
-            });
-          }
-          if (isMissingRelationError(error)) {
-            schemaMissing = true;
-            memoryStore.teachersById.set(teacherRecord.id, teacherRecord);
-            memoryStore.teachersByEmail.set(cleanEmail, teacherRecord);
-          } else {
-            return res.status(500).json({
-              success: false,
-              error: error.message || 'Müəllim bazasına yazarkən xəta baş verdi.',
-            });
-          }
-        } else {
-          savedTeacher = data;
+      if (error) {
+        console.error('[OLYMPIAD TEACHER REGISTER DB ERROR]', error);
+        if (error.code === '23505') {
+          return res.status(409).json({
+            success: false,
+            error: 'Bu email artıq qeydiyyatdan keçib',
+            code: error.code,
+          });
         }
+        return res.status(error.status || 500).json({
+          success: false,
+          error: formatDbError(error, 'Müəllim bazasına yazarkən xəta baş verdi.'),
+        });
       }
 
       const token = signTeacherToken(savedTeacher);
@@ -1964,7 +1719,7 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       console.error('[OLYMPIAD TEACHER REGISTER ERROR]', err);
       return res.status(500).json({
         success: false,
-        error: err?.message || 'Müəllim qeydiyyatı zamanı server xətası baş verdi.',
+        error: formatDbError(err, 'Müəllim qeydiyyatı zamanı server xətası baş verdi.'),
       });
     }
   });
@@ -2035,19 +1790,13 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
 
       const newHash = hashPassword(newPass);
 
-      if (schemaMissing) {
-        teacher.password_hash = newHash;
-        memoryStore.teachersById.set(teacher.id, teacher);
-        memoryStore.teachersByEmail.set(teacher.email, teacher);
-      } else {
-        const { error } = await supabaseAdmin
-          .from('olympiad_teachers')
-          .update({ password_hash: newHash })
-          .eq('id', teacher.id);
+      const { error } = await supabaseAdmin
+        .from('olympiad_teachers')
+        .update({ password_hash: newHash })
+        .eq('id', teacher.id);
 
-        if (error) {
-          throw error;
-        }
+      if (error) {
+        throw error;
       }
 
       return res.status(200).json({
@@ -2672,16 +2421,16 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
   // ===========================================================================
 
   app.post('/api/olympiad/admin/verify', requireAdminAuth, (req, res) => {
-    return res.status(200).json({ success: true, verified: true, schemaMissing });
+    return res.status(200).json({ success: true, verified: true });
   });
 
   app.get('/api/olympiad/admin/settings', requireAdminAuth, async (req, res) => {
     try {
       const settings = await getSettings(true);
       const windowInfo = evaluateExamWindow(settings);
-      return res.status(200).json({ success: true, schemaMissing, settings, ...windowInfo });
+      return res.status(200).json({ success: true, settings, ...windowInfo });
     } catch (err) {
-      return res.status(500).json({ success: false, error: 'Ayarlar yüklənmədi.' });
+      return res.status(500).json({ success: false, error: formatDbError(err, 'Ayarlar yüklənmədi.') });
     }
   });
 
@@ -2702,24 +2451,21 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
             : Boolean(current.show_results_immediately),
         updated_at: new Date().toISOString(),
       };
-      if (schemaMissing) {
-        memoryStore.settings = payload;
-      } else {
-        await supabaseAdmin.from('olympiad_settings').upsert(payload);
-      }
+      const { error } = await supabaseAdmin.from('olympiad_settings').upsert(payload);
+      if (error) throw error;
       invalidateSettingsCache();
       return res.status(200).json({ success: true, settings: payload });
     } catch (err) {
-      return res.status(500).json({ success: false, error: 'Ayarlar yenilənmədi.' });
+      return res.status(500).json({ success: false, error: formatDbError(err, 'Ayarlar yenilənmədi.') });
     }
   });
 
   app.get('/api/olympiad/admin/questions', requireAdminAuth, async (req, res) => {
     try {
       const questions = await getQuestions(true);
-      return res.status(200).json({ success: true, questions, schemaMissing });
-    } catch {
-      return res.status(500).json({ success: false, error: 'Suallar yüklənmədi.' });
+      return res.status(200).json({ success: true, questions });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: formatDbError(err, 'Suallar yüklənmədi.') });
     }
   });
 }
