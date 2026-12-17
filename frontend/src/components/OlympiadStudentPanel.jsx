@@ -793,15 +793,15 @@ export default function OlympiadStudentPanel() {
             <form onSubmit={handleStudentLogin} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#bababa] mb-1.5">
-                  UTİS Kodu (7 rəqəm)
+                  UTİS Kodu
                 </label>
                 <input
                   type="text"
-                  inputMode="numeric"
-                  maxLength={7}
+                  inputMode="text"
+                  maxLength={20}
                   required
                   value={loginUtis}
-                  onChange={(e) => setLoginUtis(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => setLoginUtis(e.target.value.replace(/[^a-zA-Z0-9]/g, ''))}
                   placeholder="1234567"
                   className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-4 py-3 text-sm font-mono text-white focus:outline-none"
                 />
@@ -1009,16 +1009,19 @@ export default function OlympiadStudentPanel() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#bababa] mb-1.5">
-                    UTİS kodu (7-rəqəmli məktəb ID-si) *
+                    UTİS kodu (Məktəb / Şagird ID-si) *
                   </label>
                   <input
                     type="text"
-                    inputMode="numeric"
-                    maxLength={7}
+                    inputMode="text"
+                    maxLength={20}
                     required
                     value={regForm.utis_code}
                     onChange={(e) =>
-                      setRegForm({ ...regForm, utis_code: e.target.value.replace(/\D/g, '') })
+                      setRegForm({
+                        ...regForm,
+                        utis_code: e.target.value.replace(/[^a-zA-Z0-9]/g, ''),
+                      })
                     }
                     placeholder="1234567"
                     className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none"
@@ -1078,16 +1081,19 @@ export default function OlympiadStudentPanel() {
               <form onSubmit={handleStudentForgotSubmit} className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-[#bababa] mb-1">
-                    UTİS kodu (7 rəqəm) *
+                    UTİS kodu *
                   </label>
                   <input
                     type="text"
-                    inputMode="numeric"
-                    maxLength={7}
+                    inputMode="text"
+                    maxLength={20}
                     required
                     value={forgotForm.utis_code}
                     onChange={(e) =>
-                      setForgotForm({ ...forgotForm, utis_code: e.target.value.replace(/\D/g, '') })
+                      setForgotForm({
+                        ...forgotForm,
+                        utis_code: e.target.value.replace(/[^a-zA-Z0-9]/g, ''),
+                      })
                     }
                     placeholder="1234567"
                     className="w-full bg-[#181715] border border-white/[0.08] focus:border-[#81b64c] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none"

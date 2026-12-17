@@ -956,10 +956,10 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
         });
       }
 
-      if (!/^\d{7}$/.test(cleanUtis)) {
+      if (!/^[a-zA-Z0-9]+$/.test(cleanUtis)) {
         return res.status(400).json({
           success: false,
-          error: 'UTİS kodu dəqiq 7 rəqəmdən ibarət olmalıdır (məsələn: 1234567).',
+          error: 'UTİS kodu yalnız hərf və rəqəmlərdən ibarət olmalıdır.',
         });
       }
 
@@ -1085,10 +1085,10 @@ export function registerOlympiadRoutes(app, supabaseAdmin) {
       const cleanPhone = normalizePhone(req.body?.phone);
       const newPass = String(req.body?.new_password || '');
 
-      if (!/^\d{7}$/.test(cleanUtis) || !cleanEmail || !cleanPhone) {
+      if (!/^[a-zA-Z0-9]+$/.test(cleanUtis) || !cleanEmail || !cleanPhone) {
         return res.status(400).json({
           success: false,
-          error: 'UTİS kodu (7 rəqəm), Email və Telefon nömrəsi daxil edilməlidir.',
+          error: 'UTİS kodu (hərf və rəqəm), Email və Telefon nömrəsi daxil edilməlidir.',
         });
       }
 
